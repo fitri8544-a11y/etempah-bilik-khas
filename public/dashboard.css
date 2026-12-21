@@ -1,0 +1,61 @@
+/* Peranan dan navigasi berkongsi komponen asas eTempah. */
+:root { --dashboard-accent: #135c70; --dashboard-tint: #eaf5f8; }
+body[data-workspace="system"] { --dashboard-accent:#453574; --dashboard-tint:#f2eefb; }
+body[data-workspace="school"] { --dashboard-accent:#126152; --dashboard-tint:#e7f5ef; }
+body[data-workspace="coordinator"] { --dashboard-accent:#126152; --dashboard-tint:#e7f5ef; }
+body[data-workspace="demo"] { --dashboard-accent:#86541e; --dashboard-tint:#fff4df; }
+
+.portal .role-heading {
+  background: #122c42;
+  background: linear-gradient(115deg,#122c42,var(--dashboard-accent));
+  padding: clamp(24px,4vw,48px);
+}
+.role-heading .role-label { display:block; font-size:.79rem; font-weight:750; letter-spacing:.11em; text-transform:uppercase; color:#fff; margin:0 0 10px; }
+.role-heading h1 { margin-bottom:10px; }
+.role-heading p { max-width:64ch; }
+.role-heading .role-school { margin-top:14px; font-weight:650; }
+.role-account { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.role-account p { margin:0; overflow-wrap:anywhere; }
+body[data-workspace="teacher"] #schoolAccess, body[data-workspace="school"] #schoolAccess, body[data-workspace="coordinator"] #schoolAccess { padding:12px 18px; }
+#schoolInvitePanel { border-left:4px solid var(--dashboard-accent); }
+#schoolInvitePanel header { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:start; }
+#schoolInvitePanel header h2, #schoolInvitePanel header p { margin:0 0 8px; }
+#schoolInviteValue { font-family:ui-monospace,monospace; font-size:.95rem; overflow-wrap:anywhere; background:var(--dashboard-tint); padding:12px; border-radius:8px; }
+#schoolInviteState { padding:4px 10px; border-radius:999px; background:var(--dashboard-tint); color:var(--dashboard-accent); font-weight:700; }
+.role-navigation button[aria-current="page"] { background:var(--dashboard-accent); color:#fff; }
+.dashboard-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:16px 0; }
+.dashboard-metrics button { display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:8px; min-height:108px; padding:14px 18px; }
+.dashboard-metrics strong { font-size:1.85rem; line-height:1; color:var(--dashboard-accent); }
+.dashboard-metrics button[aria-current="page"] { background:var(--dashboard-tint); border-color:var(--dashboard-accent); }
+.system-toolbar { margin:12px 0; }
+#adminContent .record { padding:14px 0; }
+#adminContent .record h3 { margin:0 0 6px; }
+#adminContent .record p { margin:0 0 8px; overflow-wrap:anywhere; }
+#adminContent .record .actions { margin-top:6px; }
+@media(max-width:600px) {
+  .dashboard-metrics { grid-template-columns:1fr; gap:7px; }
+  .dashboard-metrics button { min-height:48px; flex-direction:row; align-items:center; padding:10px 12px; }
+  .dashboard-metrics strong { min-width:2ch; font-size:1.3rem; }
+  .role-account { align-items:flex-start; }
+  .site-header .masthead { flex-wrap:wrap; gap:8px; }
+}
+
+.portal main .role-navigation button[aria-current="page"] { background:var(--dashboard-accent); }
+.portal main .dashboard-metrics { padding:0; border:0; background:transparent; }
+.portal main .dashboard-metrics button { border:1px solid #e0dae9; background:#fff; color:#253142; }
+.portal main .dashboard-metrics button[aria-current="page"] { border-color:var(--dashboard-accent); background:var(--dashboard-tint); color:#302447; }
+.portal main .dashboard-metrics button:hover { border-color:var(--dashboard-accent); }
+
+#adminContent button.reset-access { color:#9b292e; border-color:#e4b9bb; }
+#adminContent button.reset-access:hover { background:#fff1f1; border-color:#9b292e; }
+.school-workspace-nav { margin-top:16px; }
+#adminContent .contact-name { font-weight:750; }
+
+#schoolTeachers h2 { margin:0; }
+#schoolTeacherNames { margin:0; padding-inline-start:24px; }
+#schoolTeacherNames li { padding:6px 0; overflow-wrap:anywhere; }
+
+.demo-room-tools { margin-top:16px; padding-top:14px; border-top:1px solid #b7d5ca; }
+.demo-room-tools summary { cursor:pointer; width:fit-content; font-weight:750; color:#294438; padding-block:4px; }
+.demo-room-tools summary:focus-visible { outline:2px solid currentColor; outline-offset:4px; }
+.demo-room-tools p { margin-top:8px; }

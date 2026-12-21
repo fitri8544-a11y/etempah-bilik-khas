@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "eTempah Bilik Khas Sekolah",
+  "short_name": "eTempah",
+  "description": "Semak jadual dan tempah bilik khas sekolah.",
+  "lang": "ms-MY",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7fa",
+  "theme_color": "#112d43",
+  "icons": [
+    {"src": "icons/etempah-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/etempah-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/etempah-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

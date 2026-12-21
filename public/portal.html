@@ -4,29 +4,47 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>eTempah Bilik Khas Sekolah</title>
-<link rel="stylesheet" href="theme.css">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-etempah.png">
+  <meta name="theme-color" content="#112d43">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="eTempah">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/etempah-apple-180.png">
+  <link rel="stylesheet" href="theme.css?v=pwa-v1">
+  <script src="pwa.js" defer></script>
+<link rel="stylesheet" href="dashboard.css">
 </head>
 <body class="portal">
 <header class="site-header">
   <div class="wrap masthead">
-    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">eT</span><span>eTempah<small>Bilik Khas Sekolah</small></span></a>
-    <a class="button secondary" href="index.html">Laman Utama</a>
+    <a class="brand" href="index.html"><img class="brand-icon" src="logo-etempah.png" width="42" height="42" alt=""><span>eTempah<small>Bilik Khas Sekolah</small></span></a>
+    <div class="actions"><a id="systemAdminLink" class="button secondary" href="admin.html" hidden>Admin Sistem</a><a class="button secondary" href="index.html">Laman Utama</a></div>
   </div>
 </header>
 <main>
-<div class="portal-heading">
-  <h1 id="portalTitle">Tempahan bilik sekolah</h1>
-  <p>Semak ketersediaan bilik dan urus tempahan anda.</p>
+<div class="portal-heading role-heading">
+  <p id="portalRole" class="role-label" hidden></p>
+  <h1 id="portalTitle">Akses sekolah</h1>
+  <p id="portalIntro">Log masuk untuk mengakses jadual dan tempahan bilik sekolah.</p>
+  <p id="schoolDetails" class="role-school" hidden></p>
 </div>
 <aside id="demoBanner" class="demo-banner" hidden>
   <strong>Mod Demo Guru</strong>
-  <p>Rekod latihan disimpan sementara pada halaman ini. Anda boleh cuba menempah dan membatalkan slot.</p>
+  <p>Cuba tambah bilik khas, tempah slot dan batalkan tempahan. Bilik serta tempahan latihan akan dikosongkan apabila halaman dimuat semula.</p>
   <a class="button secondary" href="portal.html">Ke Log Masuk Guru</a>
+  <details class="demo-room-tools">
+    <summary>Cuba Tambah Bilik Khas</summary>
+    <p>Dalam sistem sebenar, Admin Sekolah yang menambah bilik untuk guru sekolahnya.</p>
+    <form id="demoRoomForm">
+      <label>Nama bilik khas<input id="demoRoomName" required minlength="2" maxlength="80" placeholder="Contoh: Bilik Inovasi"></label>
+      <button class="primary" type="submit">Tambah Bilik Demo</button>
+    </form>
+    <p id="demoRoomStatus" class="status" role="status"></p>
+  </details>
 </aside>
-<section id="schoolAccess" class="access-panel"><h2>Akses sekolah</h2>
-<p class="muted">Log masuk untuk menyemak akses sekolah atau mendaftar minat.</p>
-<p id="schoolDetails" class="muted" hidden></p>
-<div class="actions"><button id="login" class="primary" hidden disabled>Log masuk dengan Google</button><button id="openSchool" hidden>Buka Sekolah</button><button id="logout" hidden>Log Keluar</button></div>
+<section id="schoolAccess" class="access-panel">
+<div class="role-account"><p id="identity" class="muted" hidden></p>
+<div class="actions"><button id="login" class="primary" hidden disabled>Log masuk dengan Google</button><button id="openSchool" hidden>Muat Semula Jadual</button><button id="logout" hidden>Log Keluar</button></div></div>
 <form id="demoLogin" hidden>
   <label>E-mel ujian<input id="demoEmail" type="email" required placeholder="guru@example.test"></label>
   <label>Kata laluan ujian<input id="demoPassword" type="password" minlength="6" required></label>
@@ -35,19 +53,65 @@
     <button type="submit" value="register">Cipta Akaun Ujian</button>
   </div>
 </form>
-<p id="identity" class="muted"></p>
+<form id="codeEnrollment" hidden>
+  <h3>Aktifkan akses guru</h3>
+  <label>Kod sekolah<input id="entrySchoolCode" placeholder="Contoh: KBA0030" maxlength="7" required></label>
+  <button id="checkSchoolCode" type="button">Semak Sekolah</button>
+  <p id="entrySchoolName" class="status" aria-live="polite"></p>
+  <div id="entryInvitation" hidden>
+    <div class="fields">
+      <label>Nama penuh<input id="entryContactName" autocomplete="name" maxlength="120"></label>
+      <label>No. telefon<input id="entryContactPhone" type="tel" autocomplete="tel" maxlength="24" placeholder="Contoh: 0123456789"></label>
+    </div>
+    <label>Kod jemputan<input id="entryInviteCode" maxlength="40" autocomplete="off" spellcheck="false"></label>
+    <button id="activateSchool" class="primary">Aktifkan Akses</button>
+  </div>
+</form>
 <form id="schoolRequest" hidden>
   <h3>Permohonan akses sekolah</h3>
   <p class="muted">Sahkan maklumat sekolah sebelum menghantar permohonan.</p>
   <label>Kod sekolah<input id="school" placeholder="Contoh: KBA0030" maxlength="7" pattern="[A-Za-z]{3}[0-9]{4}" required></label>
   <label>Nama sekolah<input id="schoolName" maxlength="150" required></label>
-  <button class="primary" type="submit">Hantar Permohonan</button>
+  <div class="fields">
+      <label>Nama penuh<input id="requestContactName" autocomplete="name" maxlength="120" required></label>
+      <label>No. telefon<input id="requestContactPhone" type="tel" autocomplete="tel" maxlength="24" placeholder="Contoh: 0123456789" required></label>
+    </div>
+    <button class="primary" type="submit">Hantar Permohonan</button>
 </form>
 <p id="schoolRequestStatus" class="status" role="status"></p>
 </section>
+<nav id="schoolWorkspaceNav" class="role-navigation school-workspace-nav" aria-label="Menu Admin Sekolah" hidden>
+  <button id="schoolManageTab" type="button" aria-current="page" aria-controls="schoolInvitePanel">Pengurusan Jemputan</button>
+  <button id="schoolRoomsTab" type="button" aria-controls="schoolRoomsPanel">Urus Bilik Khas</button>
+  <button id="schoolBookingTab" type="button" aria-controls="schoolBookingWorkspace">Jadual dan Semakan Tempahan</button>
+</nav>
+<section id="schoolInvitePanel" hidden>
+  <header><div><h2>Jemput guru</h2><p class="muted">Kongsi kod sekolah dan satu kod jemputan aktif dengan guru sekolah ini.</p></div>
+    <span id="schoolInviteState"></span></header>
+  <p id="schoolInviteValue" hidden></p>
+  <div class="actions"><button id="schoolInviteGenerate" class="primary" type="button">Jana Kod</button>
+  <button id="schoolInviteCopy" type="button" disabled>Salin Kod</button>
+  <button id="schoolInviteReveal" type="button" disabled aria-expanded="false" aria-controls="schoolInviteValue">Lihat Kod</button>
+  <button id="schoolInviteDisable" type="button" disabled>Nyahaktifkan Kod</button></div>
+</section>
+<section id="schoolTeachers" hidden>
+  <header class="role-account"><h2>Guru berdaftar</h2><button id="refreshTeachers" type="button">Muat Semula Senarai</button></header>
+  <p id="schoolTeacherStatus" class="muted" role="status"></p>
+  <ul id="schoolTeacherNames"></ul>
+</section>
+<section id="schoolRoomsPanel" hidden>
+  <h2>Urus Bilik Khas</h2>
+  <form id="addSchoolRoom">
+    <label>Nama bilik khas<input id="newSchoolRoomName" required minlength="2" maxlength="80" placeholder="Contoh: Bilik Inovasi"></label>
+    <button class="primary" type="submit" disabled>Tambah Bilik</button>
+  </form>
+  <p id="schoolRoomStatus" class="status" role="status"></p>
+  <h3>Bilik tersedia untuk tempahan</h3>
+  <ul id="schoolRoomList"></ul>
+</section>
 <p id="notice" class="status" role="status"></p>
-<div id="portal" hidden>
-<nav aria-label="Menu utama">
+<div id="schoolBookingWorkspace"><div id="portal" hidden>
+<nav class="role-navigation" aria-label="Menu tempahan">
 <button type="button" data-view="schedule" aria-current="page">Jadual Bilik</button>
 <button type="button" data-view="mine">Tempahan Saya</button>
 <button type="button" data-view="review">Semakan Penyelaras</button>
@@ -64,16 +128,42 @@
 </div>
 <section id="mine" hidden><h2>Tempahan Saya</h2><div id="mineList"></div></section>
 <section id="review" hidden><h2>Semakan Penyelaras</h2><p class="muted">Semakan permohonan Dewan Sekolah.</p><div id="reviewList"></div></section>
-</div>
+</div></div>
 </main>
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-profile">
+      <a class="brand" href="index.html" aria-label="eTempah, laman utama">
+        <img class="brand-icon" src="logo-etempah.png" width="42" height="42" alt="">
+        <span>eTempah<small>Bilik Khas Sekolah</small></span>
+      </a>
+      <p>Semak jadual, tempah ruang dan urus tempahan bilik sekolah.</p>
+    </div>
+    <nav class="footer-links" aria-label="Maklumat eTempah">
+      <strong>Maklumat</strong>
+      <a href="index.html#bilik">Senarai Bilik</a>
+      <a href="index.html#panduan">Panduan Penggunaan</a>
+    </nav>
+    <nav class="footer-links" aria-label="Akses eTempah">
+      <strong>Akses Portal</strong>
+      <a href="portal.html">Log Masuk Guru <span aria-hidden="true">↗</span></a>
+      <a href="portal.html?demo=1">Cuba Demo <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</footer>
 <script type="module">
 'use strict';
-const rooms = {
+const openingMinute = 8 * 60;
+const closingMinute = 17 * 60;
+const slotCount = (closingMinute - openingMinute) / 30;
+const defaultRooms = {
   lab: {name:'Makmal Komputer', info:'Pengesahan automatik'},
   library: {name:'Pusat Sumber', info:'Pengesahan automatik · NILAM setiap Isnin, 10:00–11:00'},
   hall: {name:'Dewan Sekolah', info:'Kelulusan penyelaras diperlukan'},
   meeting: {name:'Bilik Mesyuarat', info:'Pengesahan automatik'}
 };
+let rooms = {...defaultRooms};
+const normalizeRoomName = value => value.trim().replace(/\s+/g,' ').normalize('NFC');
 const statuses = {approved:'Disahkan', pending:'Dalam Semakan', rejected:'Ditolak', cancelled:'Dibatalkan'};
 const get = id => document.getElementById(id);
 const clock = minutes => String(Math.floor(minutes / 60)).padStart(2,'0') + ':' + String(minutes % 60).padStart(2,'0');
@@ -109,7 +199,7 @@ function firestoreApi(db, account, firestore) {
         getDocs(mineQuery),canReview ? getDocs(reviewQuery) : null
       ]);
       const slots = {};
-      (day.data()?.slots || []).forEach((slot,index) => { if (slot) slots[480 + index * 30] = slot.status; });
+      (day.data()?.slots || []).forEach((slot,index) => { if (slot) slots[openingMinute + index * 30] = slot.status; });
       return {data:{canReview,slots,mine:mine.docs.map(formatRecord),
         review:(review?.docs || []).map(formatRecord).filter(record => record.date + 'T' + clock(record.start) > malaysiaNow())}};
     }
@@ -133,9 +223,9 @@ function firestoreApi(db, account, firestore) {
         next = {...previous,status:data.status};
       }
       const dayDoc = schedule(next.room,next.dayKey);
-      const occupied = (await tx.get(dayDoc)).data()?.slots || Array(16).fill(null);
-      const slots = [...occupied];
-      for (let i = next.start - 16; i < next.end - 16; i++) {
+      const occupied = (await tx.get(dayDoc)).data()?.slots || [];
+      const slots = Array.from({length:slotCount},(_,index) => occupied[index] ?? null);
+      for (let i = next.start - openingMinute / 30; i < next.end - openingMinute / 30; i++) {
         if (data.action === 'book' && slots[i]) throw Error('Sebahagian slot telah ditempah. Pilih waktu lain.');
         if (data.action !== 'book' && slots[i]?.id !== data.id) throw Error('Slot ini telah berubah. Muat semula jadual.');
         slots[i] = ['approved','pending'].includes(next.status) ? {id:data.id,status:next.status} : null;
@@ -178,7 +268,7 @@ function options(field, first, last, selection) {
   if (selection >= first && selection <= last) field.value = selection;
 }
 function updateEnd(selection) {
-  options(end, Number(start.value) + 30, 960, selection);
+  options(end, Number(start.value) + 30, closingMinute, selection);
 }
 function show(view) {
   for (const button of document.querySelectorAll('[data-view]')) {
@@ -215,7 +305,7 @@ function recordList(container, records, reviewer) {
   for (const record of records) {
     const row = item('div', '', 'record');
     const day = new Intl.DateTimeFormat('ms-MY', {dateStyle:'long',timeZone:'UTC'}).format(new Date(record.date + 'T00:00:00Z'));
-    row.append(item('h3', rooms[record.room].name), item('p', day + ' · ' + clock(record.start) + '–' + clock(record.end)),
+    row.append(item('h3', rooms[record.room]?.name || 'Bilik khas'), item('p', day + ' · ' + clock(record.start) + '–' + clock(record.end)),
       item('p', record.purpose + ' · ' + record.group), item('p', statuses[record.status], 'tag'));
     const actions = item('div', '', 'actions');
     const allowed = record.date + 'T' + clock(record.start) > malaysiaNow();
@@ -233,12 +323,12 @@ function recordList(container, records, reviewer) {
 }
 function render() {
   const slots = get('slots');
-  get('roomInfo').textContent = rooms[room.value].info + ' · 08:00–16:00';
+  get('roomInfo').textContent = (rooms[room.value]?.info || 'Pilih bilik') + ' · ' + clock(openingMinute) + '–' + clock(closingMinute);
   slots.replaceChildren();
   get('booking').querySelector('button').disabled = pending || !snapshot;
   if (snapshot && date.validity.valid && date.value) {
     const labels = {free:'Kosong', fixed:'NILAM', pending:'Dalam Semakan', approved:'Ditempah', past:'Telah Berlalu'};
-    for (let minute = 480; minute < 960; minute += 30) {
+    for (let minute = openingMinute; minute < closingMinute; minute += 30) {
       const state = availability(room.value, date.value, minute);
       const button = item('button','', {approved:'busy',past:'busy',pending:'pending',fixed:'fixed'}[state]);
       button.append(item('strong', clock(minute)), item('span', labels[state]));
@@ -291,7 +381,7 @@ async function submit(event) {
   finally { pending = false; render(); }
 }
 date.min = date.value = today();
-options(start,480,930);
+options(start,openingMinute,closingMinute - 30);
 updateEnd();
 start.addEventListener('change', () => updateEnd(Number(end.value)));
 get('refresh').addEventListener('click',() => loadSchedule().catch(report));
@@ -345,16 +435,61 @@ function practiceApi(exampleDay) {
   };
 }
 
+function setWorkspace(role) {
+  const workspaces = {
+    guest: ['', 'Akses sekolah', 'Log masuk untuk mengakses jadual dan tempahan bilik sekolah.'],
+    teacher: ['Guru', 'Portal Guru', 'Semak jadual bilik dan urus tempahan anda.'],
+    school: ['Admin Sekolah', 'Pengurusan Sekolah', 'Jemput guru, tambah bilik khas dan semak tempahan sekolah.'],
+    coordinator: ['Penyelaras', 'Semakan Tempahan', 'Semak permohonan Dewan Sekolah dan urus tempahan anda.'],
+    demo: ['Demo Guru', 'Cuba Tempahan Bilik', 'Tambah bilik khas contoh, semak jadual dan cuba membuat tempahan.']
+  };
+  const [label,title,intro] = workspaces[role];
+  document.body.dataset.workspace = role;
+  get('portalRole').textContent = label;
+  get('portalRole').hidden = !label;
+  get('portalTitle').textContent = title;
+  get('portalIntro').textContent = intro;
+}
+
+function enableDemoRoomAddition() {
+  const form = get('demoRoomForm');
+  const input = get('demoRoomName');
+  const status = get('demoRoomStatus');
+  let nextRoomId = 0;
+  form.addEventListener('submit',async event => {
+    event.preventDefault();
+    const name = normalizeRoomName(input.value);
+    if (name.length < 2 || name.length > 80) {
+      status.textContent = 'Masukkan nama bilik antara 2 hingga 80 aksara.';
+      return;
+    }
+    if (Object.values(rooms).some(entry => normalizeRoomName(entry.name).toLowerCase() === name.toLowerCase())) {
+      status.textContent = 'Nama bilik ini sudah digunakan dalam demo.';
+      return;
+    }
+    const id = 'demo-room-' + ++nextRoomId;
+    rooms[id] = {name,info:'Pengesahan automatik'};
+    room.add(new Option(name,id));
+    room.value = id;
+    form.reset();
+    notice('');
+    show('schedule');
+    await loadSchedule();
+    status.textContent = name + ' sudah dipilih. Klik slot kosong dalam Jadual Bilik untuk mencuba tempahan.';
+  });
+}
+
 async function initializePractice() {
   const nextDay = new Date(today() + 'T00:00:00Z');
   nextDay.setUTCDate(nextDay.getUTCDate() + 1);
   date.value = nextDay.toISOString().slice(0,10);
   get('schoolAccess').hidden = true;
   get('demoBanner').hidden = false;
-  get('portalTitle').textContent = 'Cuba tempahan bilik';
+  setWorkspace('demo');
   user = {uid:'practice'};
   schoolId = 'practice';
   api = practiceApi(date.value);
+  enableDemoRoomAddition();
   let nextId = 0;
   makeId = () => String(++nextId);
   await loadSchedule();
@@ -369,7 +504,7 @@ async function initialize() {
   ]);
   const {connectAuthEmulator, createUserWithEmailAndPassword, getAuth, GoogleAuthProvider,
     onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut} = authSdk;
-  const {collection, connectFirestoreEmulator, doc, getDoc, getFirestore, serverTimestamp, setDoc} = firestore;
+  const {collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch} = firestore;
   const config = local ? {apiKey:'demo-etempah-key',projectId:'demo-etempah-spark',authDomain:'demo-etempah-spark.firebaseapp.com',appId:'1:123456789:web:abcdef'} : {"apiKey":"AIzaSyA-02xK3sbOY0JbUwELV7AfG3aQJG5ndR0","authDomain":"etempah-1742a.firebaseapp.com","projectId":"etempah-1742a","appId":"1:988868510657:web:e0a3d5d124276af1aaa540"};
   const app = initializeApp(config);
   const auth = getAuth(app);
@@ -411,6 +546,279 @@ async function initialize() {
   const nameInput = get('schoolName');
   const requestStatus = get('schoolRequestStatus');
 
+  const enrollment = get('codeEnrollment');
+  const invitePanel = get('schoolInvitePanel');
+  function readContact(prefix) {
+    const fullName = get(prefix + 'ContactName').value.trim();
+    const phone = get(prefix + 'ContactPhone').value.trim().replace(/[\s().-]/g,'');
+    if (fullName.length < 2 || !/^\+?[0-9]{8,15}$/.test(phone)) {
+      notice('Masukkan nama penuh dan nombor telefon yang sah.');
+      return null;
+    }
+    return {fullName,phone};
+  }
+
+  let selectedSchool;
+  let enrollmentVersion = 0;
+  get('entrySchoolCode').addEventListener('input',() => {
+    enrollmentVersion++;
+    selectedSchool = null;
+    get('entrySchoolName').textContent = '';
+    get('entryInvitation').hidden = true;
+  });
+  get('checkSchoolCode').addEventListener('click',async () => {
+    const version = ++enrollmentVersion;
+    const code = get('entrySchoolCode').value.trim().toUpperCase();
+    selectedSchool = null;
+    get('entryInvitation').hidden = true;
+    get('entrySchoolName').textContent = '';
+    if (!/^[A-Z]{3}[0-9]{4}$/.test(code)) {
+      notice('Masukkan kod sekolah yang sah, contohnya KBA0030.');
+      return;
+    }
+    try {
+      const entry = code === pilotSchool.code ? pilotSchool :
+        (await getDoc(doc(db,'schoolCodes',code))).data();
+      if (version !== enrollmentVersion) return;
+      if (!entry || !entry.name) { notice('Kod sekolah tidak ditemui.'); return; }
+      selectedSchool = {id:entry.id || entry.schoolId,code,name:entry.name};
+      get('entrySchoolName').textContent = entry.name;
+      get('entryInvitation').hidden = false;
+      notice('');
+    } catch (error) { if (version === enrollmentVersion) report(error); }
+  });
+  enrollment.addEventListener('submit',async event => {
+    event.preventDefault();
+    if (!user || !selectedSchool) return;
+    const account = user;
+    const {id,code,name} = selectedSchool;
+    const key = get('entryInviteCode').value.toUpperCase().replace(/[\s-]/g,'');
+    if (!/^[A-F0-9]{24}$/.test(key)) { notice('Semak kod jemputan dengan Admin Sekolah.'); return; }
+    const contact = readContact('entry');
+    if (!contact) return;
+    const button = get('activateSchool');
+    button.disabled = true;
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(db,'schools',id,'admissions',account.uid),{code:key,at:serverTimestamp()});
+      batch.set(doc(db,'schools',id,'members',account.uid),{active:true,role:'teacher',fullName:contact.fullName});
+      batch.set(doc(db,'schoolAssignments',account.uid),{schoolId:id,schoolCode:code,schoolName:name,email:account.email,...contact});
+      await batch.commit();
+      if (account === user) location.reload();
+    } catch (error) {
+      if (account === user) {
+        if (error.code === 'permission-denied') {
+          const saved = await getDoc(doc(db,'schoolAssignments',account.uid)).catch(() => null);
+          if (account !== user) return;
+          if (saved?.exists()) location.reload();
+          else notice('Kod jemputan tidak sah atau telah dinyahaktifkan. Semak dengan Admin Sekolah.');
+        } else report(error);
+      }
+    } finally { button.disabled = false; }
+  });
+  let teacherListVersion = 0;
+  function teacherNameForm(entry, school, account, version) {
+    const row = item('li','');
+    const form = document.createElement('form');
+    const label = item('label','Nama penuh guru · ID berakhir ' + entry.id.slice(-6));
+    const input = document.createElement('input');
+    input.required = true;
+    input.minLength = 2;
+    input.maxLength = 120;
+    const button = item('button','Simpan Nama','primary');
+    button.type = 'submit';
+    const status = item('p','','muted');
+    status.setAttribute('role','status');
+    label.append(input);
+    form.append(label,button,status);
+    row.append(form);
+    form.addEventListener('submit',async event => {
+      event.preventDefault();
+      if (account !== user || school !== schoolId || version !== teacherListVersion) return;
+      const fullName = input.value.trim();
+      if (fullName.length < 2) { status.textContent = 'Masukkan nama penuh guru.'; return; }
+      button.disabled = true;
+      try {
+        await updateDoc(entry.ref,{fullName});
+        if (account === user && school === schoolId && version === teacherListVersion) {
+          row.replaceChildren(document.createTextNode(fullName));
+          await loadTeachers();
+        }
+      } catch {
+        status.textContent = 'Nama gagal disimpan. Muat semula senarai dan cuba lagi.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+    return row;
+  }
+  async function loadTeachers() {
+    const school = schoolId, account = user, version = ++teacherListVersion;
+    if (!school || !account) return;
+    const status = get('schoolTeacherStatus'), list = get('schoolTeacherNames');
+    status.textContent = 'Memuatkan senarai guru…';
+    list.replaceChildren();
+    try {
+      const members = collection(db,'schools',school,'members');
+      const result = await getDocs(query(members,where('active','==',true),where('role','==','teacher')));
+      if (version !== teacherListVersion || account !== user || school !== schoolId) return;
+      const names = result.docs.map(entry => entry.data().fullName).filter(Boolean)
+        .sort((a,b) => a.localeCompare(b,'ms'));
+      for (const name of names) list.append(item('li',name));
+      const unnamed = result.docs.filter(entry => !entry.data().fullName);
+      for (const entry of unnamed) list.append(teacherNameForm(entry,school,account,version));
+      const missing = unnamed.length;
+      status.textContent = result.empty ? 'Belum ada guru berdaftar.' :
+        result.size + ' guru aktif' + (missing ? ' · ' + missing + ' nama belum direkodkan' : '');
+    } catch {
+      if (version === teacherListVersion && account === user && school === schoolId) {
+        status.textContent = 'Senarai guru gagal dimuatkan.';
+      }
+    }
+  }
+  get('refreshTeachers').addEventListener('click',loadTeachers);
+  const roomForm = get('addSchoolRoom');
+  const roomStatus = get('schoolRoomStatus');
+  const roomSubmit = roomForm.querySelector('button');
+  let stopRoomUpdates;
+  let catalogReady = false;
+  let addingRoom = false;
+  function setRoomOptions(added) {
+    const previous = room.value;
+    rooms = {...defaultRooms,...added};
+    room.replaceChildren(...Object.entries(rooms).map(([id,entry]) => new Option(entry.name,id)));
+    if (Object.hasOwn(rooms,previous)) room.value = previous;
+    else if (schoolId && !get('portal').hidden) loadSchedule().catch(report);
+    get('schoolRoomList').replaceChildren(...Object.values(rooms).map(entry => item('li',entry.name)));
+  }
+  function watchSchoolRooms(account,school) {
+    stopRoomUpdates = onSnapshot(collection(db,'schools',school,'roomCatalog'),entries => {
+      if (account !== user || school !== schoolId) return;
+      const added = Object.fromEntries(entries.docs
+        .map(entry => [entry.id,{name:entry.data().name,info:'Pengesahan automatik'}])
+        .sort(([,a],[,b]) => a.name.localeCompare(b.name,'ms')));
+      setRoomOptions(added);
+      if (!catalogReady) roomStatus.textContent = '';
+      catalogReady = true;
+      roomSubmit.disabled = addingRoom;
+      render();
+    },() => {
+      if (account !== user || school !== schoolId) return;
+      catalogReady = false;
+      roomSubmit.disabled = true;
+      roomStatus.textContent = 'Senarai bilik gagal dimuatkan. Muat semula halaman.';
+    });
+  }
+  roomForm.addEventListener('submit',async event => {
+    event.preventDefault();
+    if (!user || !schoolId || !catalogReady || addingRoom || get('schoolWorkspaceNav').hidden) return;
+    const account = user, school = schoolId, input = get('newSchoolRoomName');
+    const name = normalizeRoomName(input.value);
+    if (name.length < 2 || name.length > 80) {
+      roomStatus.textContent = 'Masukkan nama bilik antara 2 hingga 80 aksara.';
+      return;
+    }
+    const key = name.toLowerCase().normalize('NFC');
+    if (Object.values(rooms).some(entry => normalizeRoomName(entry.name).toLowerCase() === key)) {
+      roomStatus.textContent = 'Nama bilik ini sudah digunakan.';
+      return;
+    }
+    const id = 'custom-' + Array.from(new TextEncoder().encode(key),
+      byte => byte.toString(16).padStart(2,'0')).join('');
+    const ref = doc(db,'schools',school,'roomCatalog',id);
+    addingRoom = true;
+    roomSubmit.disabled = true;
+    try {
+      await runTransaction(db,async tx => {
+        if ((await tx.get(ref)).exists()) throw Error('Nama bilik ini sudah digunakan.');
+        tx.set(ref,{name,createdAt:serverTimestamp()});
+      });
+      if (account === user && school === schoolId) {
+        roomForm.reset();
+        roomStatus.textContent = name + ' sudah tersedia untuk tempahan.';
+      }
+    } catch (error) {
+      if (account === user && school === schoolId) roomStatus.textContent =
+        error.code ? 'Bilik gagal ditambah. Cuba lagi atau semak akses Admin Sekolah.' : error.message;
+    } finally {
+      if (account === user && school === schoolId) {
+        addingRoom = false;
+        roomSubmit.disabled = !catalogReady;
+      }
+    }
+  });
+
+  let displayedInvite = '';
+  function showSchoolWorkspace(view) {
+    invitePanel.hidden = get('schoolTeachers').hidden = view !== 'manage';
+    get('schoolRoomsPanel').hidden = view !== 'rooms';
+    get('schoolBookingWorkspace').hidden = view !== 'booking';
+    const tabs = {manage:'schoolManageTab',rooms:'schoolRoomsTab',booking:'schoolBookingTab'};
+    for (const [key,id] of Object.entries(tabs)) get(id).setAttribute('aria-current',key === view ? 'page' : 'false');
+    if (view === 'manage') loadTeachers();
+    else maskInvite();
+  }
+  get('schoolManageTab').addEventListener('click',() => showSchoolWorkspace('manage'));
+  get('schoolRoomsTab').addEventListener('click',() => showSchoolWorkspace('rooms'));
+  get('schoolBookingTab').addEventListener('click',() => showSchoolWorkspace('booking'));
+  function maskInvite() {
+    get('schoolInviteValue').hidden = true;
+    get('schoolInviteValue').textContent = '';
+    get('schoolInviteReveal').setAttribute('aria-expanded','false');
+    get('schoolInviteReveal').textContent = 'Lihat Kod';
+  }
+  get('schoolInviteReveal').addEventListener('click',() => {
+    if (!displayedInvite) return;
+    const code = get('schoolInviteValue');
+    if (!code.hidden) { maskInvite(); return; }
+    code.textContent = displayedInvite;
+    code.hidden = false;
+    get('schoolInviteReveal').setAttribute('aria-expanded','true');
+    get('schoolInviteReveal').textContent = 'Sembunyikan Kod';
+  });
+  async function showSchoolInvitation(reference) {
+    const account = user;
+    const data = (await getDoc(reference)).data();
+    if (account !== user || schoolId !== reference.parent.parent.id) return;
+    displayedInvite = data?.active ? data.code.match(/.{4}/g).join('-') : '';
+    maskInvite();
+    get('schoolInviteState').textContent = displayedInvite ? 'Kod aktif' : 'Tiada kod aktif';
+    get('schoolInviteGenerate').textContent = displayedInvite ? 'Ganti Kod' : 'Jana Kod';
+    for (const id of ['schoolInviteCopy','schoolInviteReveal','schoolInviteDisable']) get(id).disabled = !displayedInvite;
+    setWorkspace('school');
+    if (get('schoolWorkspaceNav').hidden) showSchoolWorkspace('manage');
+    get('schoolWorkspaceNav').hidden = false;
+    return true;
+  }
+  for (const [id,active] of [['schoolInviteGenerate',true],['schoolInviteDisable',false]]) {
+    get(id).addEventListener('click',async () => {
+      if (!schoolId) return;
+      if (displayedInvite && !window.confirm(active ?
+        'Ganti kod jemputan? Kod lama tidak boleh digunakan untuk pengaktifan baharu.' :
+        'Nyahaktifkan kod jemputan ini?')) return;
+      const ref = doc(db,'schools',schoolId,'private','invitation');
+      const button = get(id);
+      button.disabled = true;
+      try {
+        if (active) {
+          const code = Array.from(crypto.getRandomValues(new Uint8Array(12)),
+            byte => byte.toString(16).padStart(2,'0')).join('').toUpperCase();
+          await setDoc(ref,{code,active:true,at:serverTimestamp()});
+        } else await updateDoc(ref,{active:false,at:serverTimestamp()});
+        await showSchoolInvitation(ref);
+        notice(active ? 'Kod jemputan baharu dijana.' : 'Kod jemputan dinyahaktifkan.');
+      } catch (error) { button.disabled = false; report(error); }
+      finally { if (active) button.disabled = false; }
+    });
+  }
+  get('schoolInviteCopy').addEventListener('click',async () => {
+    try {
+      if (!displayedInvite) return;
+      await navigator.clipboard.writeText(displayedInvite);
+      notice('Kod jemputan disalin.');
+    } catch { notice('Salin kod daripada paparan.'); }
+  });
+
   codeInput.addEventListener('input', () => {
     const code = codeInput.value.trim().toUpperCase();
     if (code === pilotSchool.code && !nameInput.value.trim()) nameInput.value = pilotSchool.name;
@@ -430,6 +838,8 @@ async function initialize() {
     const schoolCode = codeInput.value.trim().toUpperCase();
     const schoolName = nameInput.value.trim();
     if (!/^[A-Z]{3}[0-9]{4}$/.test(schoolCode) || !schoolName) return;
+    const contact = readContact('request');
+    if (!contact) return;
     const button = requestForm.querySelector('button');
     button.disabled = true;
     const reference = doc(db,'schoolAccessRequests',account.uid);
@@ -440,7 +850,7 @@ async function initialize() {
         showExistingRequest(existing.data());
         return;
       }
-      await setDoc(reference,{schoolCode,schoolName,email:account.email,status:'pending',createdAt:serverTimestamp()});
+      await setDoc(reference,{schoolCode,schoolName,email:account.email,...contact,status:'pending',createdAt:serverTimestamp()});
       if (account === user) showExistingRequest({schoolCode,schoolName});
     } catch (error) {
       if (account === user) report(error);
@@ -450,9 +860,25 @@ async function initialize() {
   });
   onAuthStateChanged(auth,async account => {
     user = account;
+    displayedInvite = '';
+    maskInvite();
+    setWorkspace('guest');
+    get('schoolWorkspaceNav').hidden = get('schoolTeachers').hidden = true;
+    teacherListVersion++;
+    get('schoolTeacherNames').replaceChildren();
+    get('schoolBookingWorkspace').hidden = false;
+    get('systemAdminLink').hidden = true;
     loadVersion++;
     snapshot = null;
     schoolId = null;
+    stopRoomUpdates?.();
+    stopRoomUpdates = undefined;
+    catalogReady = addingRoom = false;
+    roomSubmit.disabled = true;
+    roomForm.reset();
+    roomStatus.textContent = '';
+    get('schoolRoomsPanel').hidden = true;
+    setRoomOptions({});
     get('portal').hidden = true;
     get('login').hidden = local || Boolean(account);
     get('demoLogin').hidden = !local || Boolean(account);
@@ -462,13 +888,24 @@ async function initialize() {
     get('schoolDetails').hidden = true;
     requestForm.hidden = true;
     requestForm.reset();
+    enrollmentVersion++;
+    selectedSchool = null;
+    enrollment.reset();
+    for (const prefix of ['entry','request']) get(prefix + 'ContactName').value = (account?.displayName || '').slice(0,120);
+    enrollment.hidden = invitePanel.hidden = get('entryInvitation').hidden = true;
+    get('entrySchoolName').textContent = '';
+    get('schoolInviteValue').textContent = '';
     requestStatus.textContent = '';
     get('identity').textContent = account?.email || '';
+    get('identity').hidden = !account;
     notice('');
     if (account) {
       try {
         api = firestoreApi(db,account,firestore);
         notice('Menyemak akses sekolah.');
+        getDoc(doc(db,'accessAdmins',account.uid)).then(role => {
+          if (account === user) get('systemAdminLink').hidden = !role.exists();
+        }).catch(() => {});
         const assignment = await getDoc(doc(db,'schoolAssignments',account.uid));
         if (account !== user) return;
         const assigned = assignment.data();
@@ -496,10 +933,25 @@ async function initialize() {
         if (account !== user) return;
         if (active) {
           schoolId = candidate.id;
+          watchSchoolRooms(account,candidate.id);
+          const schoolRole = membership.data()?.role;
+          const schoolAdmin = schoolRole === 'admin' && await showSchoolInvitation(
+            doc(db,'schools',candidate.id,'private','invitation')).catch(error => {
+              if (error.code !== 'permission-denied') console.warn(error);
+              return false;
+            });
+          if (account !== user) return;
+          if (!schoolAdmin) setWorkspace(schoolRole === 'coordinator' || schoolRole === 'admin' ? 'coordinator' : 'teacher');
+          const fullName = (assigned?.fullName || account.displayName || '').trim().slice(0,120);
+          if ((!schoolRole || schoolRole === 'teacher') && !membership.data()?.fullName && fullName.length >= 2) {
+            updateDoc(memberRef,{fullName}).catch(error => console.warn('Nama guru belum diselaraskan.',error.code));
+          }
           const details = get('schoolDetails');
           details.textContent = candidate.code + ' · ' + candidate.name;
           details.hidden = false;
           get('openSchool').hidden = false;
+          get('review').querySelector('h2').textContent = schoolRole === 'admin' ? 'Semakan Tempahan' : 'Semakan Penyelaras';
+          document.querySelector('[data-view=review]').textContent = schoolRole === 'admin' ? 'Semakan Tempahan' : 'Semakan Penyelaras';
           await openSchool();
           if (account === user && snapshot && account.email) {
             setDoc(doc(db,'schoolUsage',account.uid),{
@@ -512,6 +964,7 @@ async function initialize() {
         const existing = await getDoc(doc(db,'schoolAccessRequests',account.uid));
         if (account !== user) return;
         notice('');
+        enrollment.hidden = false;
         if (existing.exists()) showExistingRequest(existing.data());
         else requestForm.hidden = false;
       } catch (error) {

@@ -4,25 +4,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Pentadbiran Akses | eTempah</title>
-  <link rel="stylesheet" href="theme.css">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-etempah.png">
+  <meta name="theme-color" content="#112d43">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="eTempah">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/etempah-apple-180.png">
+  <link rel="stylesheet" href="theme.css?v=pwa-v1">
+  <script src="pwa.js" defer></script>
+  <link rel="stylesheet" href="dashboard.css">
 </head>
-<body class="portal">
+<body class="portal" data-workspace="system">
 <header class="site-header">
   <div class="wrap masthead">
-    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">eT</span><span>eTempah<small>Bilik Khas Sekolah</small></span></a>
+    <a class="brand" href="index.html"><img class="brand-icon" src="logo-etempah.png" width="42" height="42" alt=""><span>eTempah<small>Bilik Khas Sekolah</small></span></a>
     <a class="button secondary" href="index.html">Laman Utama</a>
   </div>
 </header>
 <main>
-  <div class="portal-heading"><h1>Pentadbiran akses</h1><p>Semak permohonan, akses terus dan penggunaan eTempah.</p></div>
-  <div class="actions">
+  <div class="portal-heading role-heading"><p class="role-label">Admin Sistem</p><h1>Pentadbiran eTempah</h1><p>Urus pelantikan Admin Sekolah, permohonan guru dan rekod penggunaan.</p></div>
+  <div class="role-account system-toolbar"><p id="adminIdentity" class="muted" hidden></p><div class="actions">
     <button id="adminLogin" class="primary" disabled>Log masuk dengan Google</button>
     <button id="adminLogout" hidden>Log Keluar</button>
-  </div>
+  </div></div>
   <p id="adminNotice" class="status" role="status"></p>
   <div id="adminContent" hidden>
-    <section><h2>Permohonan akses</h2><div id="requests"></div></section>
-    <section>
+    <nav class="dashboard-metrics" aria-label="Menu Admin Sistem">
+      <button type="button" data-admin-view="requestsPanel" aria-current="page"><strong id="pendingCount">0</strong><span>Permohonan dan Pelantikan</span></button>
+      <button type="button" data-admin-view="usagePanel"><strong id="registeredCount">0</strong><span>Pengguna dan Penggunaan</span></button>
+      <button type="button" data-admin-view="directPanel"><strong id="directCount">0</strong><span>Akses Terus SK Kuala Ketil</span></button>
+    </nav>
+    <section id="requestsPanel"><h2>Permohonan dan pelantikan</h2><p class="muted">Pilih tindakan pada rekod permohonan. Angka dalam menu ialah jumlah permohonan yang masih menunggu.</p><div id="requests"></div></section>
+    <section id="directPanel" hidden>
       <h2>Akses terus SK Kuala Ketil</h2>
       <p class="muted">Masukkan alamat Google guru yang telah disahkan oleh sekolah.</p>
       <form id="inviteForm">
@@ -31,13 +44,34 @@
       </form>
       <div id="invites"></div>
     </section>
-    <section>
+    <section id="usagePanel" hidden>
       <h2>Pengguna dan penggunaan</h2>
       <p class="muted">Aktiviti direkod apabila pengguna berjaya membuka jadual sekolah.</p>
       <div id="usage"></div>
     </section>
   </div>
 </main>
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-profile">
+      <a class="brand" href="index.html" aria-label="eTempah, laman utama">
+        <img class="brand-icon" src="logo-etempah.png" width="42" height="42" alt="">
+        <span>eTempah<small>Bilik Khas Sekolah</small></span>
+      </a>
+      <p>Semak jadual, tempah ruang dan urus tempahan bilik sekolah.</p>
+    </div>
+    <nav class="footer-links" aria-label="Maklumat eTempah">
+      <strong>Maklumat</strong>
+      <a href="index.html#bilik">Senarai Bilik</a>
+      <a href="index.html#panduan">Panduan Penggunaan</a>
+    </nav>
+    <nav class="footer-links" aria-label="Akses eTempah">
+      <strong>Akses Portal</strong>
+      <a href="portal.html">Log Masuk Guru <span aria-hidden="true">↗</span></a>
+      <a href="portal.html?demo=1">Cuba Demo <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</footer>
 <script type="module" src="access-admin.js"></script>
 </body>
 </html>

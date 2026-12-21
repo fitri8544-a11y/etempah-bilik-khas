@@ -5,12 +5,19 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Semak ketersediaan dan tempah bilik khas sekolah melalui eTempah.">
   <title>eTempah | Tempahan Bilik Khas Sekolah</title>
-  <link rel="stylesheet" href="theme.css">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-etempah.png">
+  <meta name="theme-color" content="#112d43">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="eTempah">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/etempah-apple-180.png">
+  <link rel="stylesheet" href="theme.css?v=pwa-v1">
+  <script src="pwa.js" defer></script>
 </head>
 <body>
 <header class="site-header">
   <div class="wrap masthead">
-    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">eT</span><span>eTempah<small>Bilik Khas Sekolah</small></span></a>
+    <a class="brand" href="index.html"><img class="brand-icon" src="logo-etempah.png" width="42" height="42" alt=""><span>eTempah<small>Bilik Khas Sekolah</small></span></a>
     <nav class="site-navigation" aria-label="Laman utama">
       <a href="#bilik">Senarai Bilik</a>
       <a href="#panduan">Panduan</a>
@@ -21,20 +28,20 @@
 <main class="wrap landing">
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-content">
-      <p class="eyebrow">SK Kuala Ketil</p>
+      <p class="eyebrow">Sistem Tempahan Sekolah</p>
       <h1 id="hero-title">Tempahan bilik khas <em>dalam satu portal.</em></h1>
       <p class="hero-copy">Semak jadual Makmal Komputer, Pusat Sumber, Dewan Sekolah dan Bilik Mesyuarat. Pilih slot yang tersedia dan ikuti status tempahan anda.</p>
       <div class="actions">
         <a class="button primary" href="portal.html?demo=1">Cuba Demo <span aria-hidden="true">↗</span></a>
         <a class="button secondary" href="portal.html">Akses Sekolah</a>
       </div>
-      <p class="hero-note">Tiada akaun diperlukan untuk mencuba demo.</p>
+      <p class="hero-note">Cuba tambah bilik khas dan buat tempahan demo tanpa akaun.</p>
     </div>
     <aside class="preview" aria-labelledby="preview-title">
       <div class="preview-top"><span>Jadual bilik</span><span class="preview-badge">Contoh</span></div>
       <div class="preview-body">
         <h2 id="preview-title">Makmal Komputer</h2>
-        <p class="muted">Slot 30 minit · 8.00 pagi – 4.00 petang</p>
+        <p class="muted">Slot 30 minit · 8.00 pagi – 5.00 petang</p>
         <div class="preview-slots">
           <div><strong>08:00</strong><span>Kosong</span></div>
           <div class="preview-busy"><strong>08:30</strong><span>Ditempah</span></div>
@@ -48,7 +55,8 @@
     </aside>
   </section>
   <section class="landing-section" id="bilik" aria-labelledby="rooms-title">
-    <h2 id="rooms-title">Bilik yang boleh ditempah</h2>
+    <h2 id="rooms-title">Contoh bilik khas</h2>
+    <p class="muted">Admin Sekolah boleh menambah bilik khas sendiri melalui menu <strong>Urus Bilik Khas</strong>. Bilik baharu terus tersedia untuk tempahan guru sekolah tersebut tanpa kelulusan atau makluman kepada Admin Sistem.</p>
     <div class="room-cards">
       <article class="room-card">
         <span class="room-icon room-lab" aria-hidden="true"></span>
@@ -81,7 +89,35 @@
     </ol>
     <p class="muted">Pentadbir perlu mengaktifkan akses sekolah sebelum guru boleh membuat tempahan sebenar.</p>
   </section>
+  <details id="pwaInstall" class="landing-section pwa-install">
+    <summary>Pasang eTempah pada telefon</summary>
+    <ol>
+      <li><strong>iPhone (Safari)</strong> — Ketik Kongsi, pilih <em>Tambah ke Skrin Utama</em>, kemudian ketik Tambah.</li>
+      <li><strong>Android (Chrome)</strong> — Pilih <em>Pasang eTempah</em> di bawah jika tersedia, atau buka menu Chrome dan pilih <em>Pasang apl</em> atau <em>Tambah pada skrin utama</em>.</li>
+    </ol>
+    <button id="pwaInstallButton" class="primary" type="button" hidden>Pasang eTempah</button>
+  </details>
 </main>
-<footer class="wrap site-footer"><strong>eTempah</strong><span>SK Kuala Ketil</span></footer>
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-profile">
+      <a class="brand" href="index.html" aria-label="eTempah, laman utama">
+        <img class="brand-icon" src="logo-etempah.png" width="42" height="42" alt="">
+        <span>eTempah<small>Bilik Khas Sekolah</small></span>
+      </a>
+      <p>Semak jadual, tempah ruang dan urus tempahan bilik sekolah.</p>
+    </div>
+    <nav class="footer-links" aria-label="Maklumat eTempah">
+      <strong>Maklumat</strong>
+      <a href="#bilik">Senarai Bilik</a>
+      <a href="#panduan">Panduan Penggunaan</a>
+    </nav>
+    <nav class="footer-links" aria-label="Akses eTempah">
+      <strong>Akses Portal</strong>
+      <a href="portal.html">Log Masuk Guru <span aria-hidden="true">↗</span></a>
+      <a href="portal.html?demo=1">Cuba Demo <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</footer>
 </body>
 </html>

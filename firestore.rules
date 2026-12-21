@@ -15,13 +15,18 @@ service cloud.firestore {
     }
     function live(status) { return status in ['approved','pending']; }
     function activeTime(b) { return b.day + duration.value(b.start * 30, 'm') > request.time; }
-    function validNew(b) {
+    function bookableRoom(s,r) {
+      return r in ['lab','library','hall','meeting'] ||
+        (r is string && r.matches('^custom-[0-9a-f]{2,640}$') &&
+         exists(/databases/$(database)/documents/schools/$(s)/roomCatalog/$(r)));
+    }
+    function validNew(s,b) {
       return b.keys().hasOnly(['uid','room','day','dayKey','start','end','purpose','group','status','updatedAt','createdAt']) &&
-        b.uid == request.auth.uid && b.room in ['lab','library','hall','meeting'] &&
+        b.uid == request.auth.uid && bookableRoom(s,b.room) &&
         b.day is timestamp && b.day == timestamp.value(b.day.toMillis()) &&
         (b.day.toMillis() + 28800000) % 86400000 == 0 &&
         b.dayKey == string(b.day.toMillis()) &&
-        b.start is int && b.end is int && b.start >= 16 && b.end <= 32 && b.start < b.end &&
+        b.start is int && b.end is int && b.start >= 16 && b.end <= 34 && b.start < b.end &&
         activeTime(b) &&
         (b.room != 'library' || (b.day.toMillis() + 28800000 + 259200000) % 604800000 != 0 || b.end <= 20 || b.start >= 22) &&
         b.purpose is string && b.purpose.size() > 0 && b.purpose.size() <= 120 &&
@@ -32,10 +37,9 @@ service cloud.firestore {
       let d = getAfter(schedule(s,b.room,b.dayKey)).data;
       return b.updatedAt == request.time && d.updatedAt == request.time && d.lastId == id && d.lastStatus == b.status;
     }
-    function slot(old,next,b,id,k) {
+    function slot(old,next,b,id,k,value) {
       return (k + 16 >= b.start && k + 16 < b.end)
-        ? ((old[k] == null || old[k].id == id) &&
-          ((live(b.status) && next[k] == {'id':id,'status':b.status}) || (!live(b.status) && next[k] == null)))
+        ? (next[k] == value && (old[k] == null || old[k].id == id))
         : next[k] == old[k];
     }
     function validDay(s,r,d,old) {
@@ -44,28 +48,32 @@ service cloud.firestore {
       let p = booking(s,i);
       let b = getAfter(p).data;
       let next = x.slots;
+      let prior = old.concat([null, null]);
+      let value = live(b.status) ? {'id':i,'status':b.status} : null;
       return x.keys().hasOnly(['lastId','lastStatus','slots','updatedAt']) &&
         i is string && i.matches('^[A-Za-z0-9]{20}$') &&
         x.updatedAt == request.time && b.updatedAt == request.time &&
         b.room == r && b.dayKey == d && b.status == x.lastStatus &&
         (!exists(p) || get(p).data.status != b.status) &&
-        next is list && next.size() == 16 &&
-          slot(old, next, b, i, 0) &&
-          slot(old, next, b, i, 1) &&
-          slot(old, next, b, i, 2) &&
-          slot(old, next, b, i, 3) &&
-          slot(old, next, b, i, 4) &&
-          slot(old, next, b, i, 5) &&
-          slot(old, next, b, i, 6) &&
-          slot(old, next, b, i, 7) &&
-          slot(old, next, b, i, 8) &&
-          slot(old, next, b, i, 9) &&
-          slot(old, next, b, i, 10) &&
-          slot(old, next, b, i, 11) &&
-          slot(old, next, b, i, 12) &&
-          slot(old, next, b, i, 13) &&
-          slot(old, next, b, i, 14) &&
-          slot(old, next, b, i, 15);
+        next is list && next.size() == 18 &&
+          slot(prior, next, b, i, 0, value) &&
+          slot(prior, next, b, i, 1, value) &&
+          slot(prior, next, b, i, 2, value) &&
+          slot(prior, next, b, i, 3, value) &&
+          slot(prior, next, b, i, 4, value) &&
+          slot(prior, next, b, i, 5, value) &&
+          slot(prior, next, b, i, 6, value) &&
+          slot(prior, next, b, i, 7, value) &&
+          slot(prior, next, b, i, 8, value) &&
+          slot(prior, next, b, i, 9, value) &&
+          slot(prior, next, b, i, 10, value) &&
+          slot(prior, next, b, i, 11, value) &&
+          slot(prior, next, b, i, 12, value) &&
+          slot(prior, next, b, i, 13, value) &&
+          slot(prior, next, b, i, 14, value) &&
+          slot(prior, next, b, i, 15, value) &&
+          slot(prior, next, b, i, 16, value) &&
+          slot(prior, next, b, i, 17, value);
     }
     function ownsProfile(uid) {
       return request.auth != null && request.auth.uid == uid;
@@ -80,11 +88,35 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/pilotTeacherEmails/$(request.auth.token.email));
     }
     function validTeacher() {
-      return request.resource.data.keys().hasOnly(['active','role']) &&
+      return request.resource.data.keys().hasOnly(['active','role','fullName']) &&
+        (!('fullName' in request.resource.data) || validName(request.resource.data.fullName)) &&
         request.resource.data.active == true && request.resource.data.role == 'teacher';
     }
+    function invitation(s) { return /databases/$(database)/documents/schools/$(s)/private/invitation; }
+    function proof(s,u) { return /databases/$(database)/documents/schools/$(s)/admissions/$(u); }
+    function assigned(u) { return /databases/$(database)/documents/schoolAssignments/$(u); }
+    function schoolCode(c) { return /databases/$(database)/documents/schoolCodes/$(c); }
+    function validCode(s,c,n) {
+      return (s == 'sk-kuala-ketil' && c == 'KBA0030' && n == 'SK Kuala Ketil') ||
+        (get(schoolCode(c)).data.schoolId == s && get(schoolCode(c)).data.name == n);
+    }
+    function invited(s,u) {
+      let receipt = getAfter(proof(s,u)).data;
+      let invite = get(invitation(s)).data;
+      return ownsProfile(u) && request.auth.token.firebase.sign_in_provider == 'google.com' &&
+        request.auth.token.email_verified == true && receipt.at == request.time &&
+        invite.active == true && receipt.code == invite.code &&
+        !exists(assigned(u)) && getAfter(assigned(u)).data.schoolId == s;
+    }
+    match /schoolCodes/{c} {
+      allow get: if request.auth != null;
+    }
+    function canReset(uid) {
+      return accessAdmin() && request.auth.uid != uid &&
+        !exists(/databases/$(database)/documents/accessAdmins/$(uid));
+    }
     match /accessAdmins/{uid} {
-      allow get: if ownsProfile(uid);
+      allow get: if ownsProfile(uid) || accessAdmin();
     }
     match /pilotTeacherEmails/{email} {
       allow get: if accessAdmin() ||
@@ -92,6 +124,7 @@ service cloud.firestore {
       allow list, create, delete: if accessAdmin();
     }
     match /schoolUsage/{uid} {
+        allow delete: if canReset(uid);
       allow read: if accessAdmin();
       allow create, update: if ownsProfile(uid) &&
         request.resource.data.keys().hasOnly(['schoolId','email','lastOpenedAt']) &&
@@ -100,22 +133,37 @@ service cloud.firestore {
         request.resource.data.lastOpenedAt == request.time &&
         permitted(request.resource.data.schoolId);
     }
+    function validName(name) {
+      return name is string && name.size() >= 2 && name.size() <= 120 && name.matches('.*[^ ].*');
+    }
+    function validContact(data) {
+      return validName(data.fullName) &&
+        data.phone is string && data.phone.matches('^[+]?[0-9]{8,15}$');
+    }
     match /schoolAssignments/{uid} {
+        allow delete: if canReset(uid);
       allow get: if ownsProfile(uid) || accessAdmin();
       allow list: if accessAdmin();
-      allow create: if accessAdmin() &&
-        request.resource.data.keys().hasOnly(['schoolId','schoolCode','schoolName']) &&
-        get(school(request.resource.data.schoolId)).data.active == true;
+      allow create: if request.resource.data.keys().hasOnly(['schoolId','schoolCode','schoolName','email','fullName','phone']) &&
+        get(school(request.resource.data.schoolId)).data.active == true &&
+        ((accessAdmin() &&
+          (!request.resource.data.keys().hasAny(['fullName','phone']) || validContact(request.resource.data))) ||
+         (validContact(request.resource.data) && request.resource.data.email == request.auth.token.email &&
+          invited(request.resource.data.schoolId,uid) &&
+          validCode(request.resource.data.schoolId,request.resource.data.schoolCode,request.resource.data.schoolName) &&
+          getAfter(member(request.resource.data.schoolId)).data.active == true));
+
     }
     match /schoolAccessRequests/{uid} {
+        allow delete: if canReset(uid);
       allow get: if ownsProfile(uid) || accessAdmin();
       allow list: if accessAdmin();
       allow update: if accessAdmin() && resource.data.status == 'pending' &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
         request.resource.data.status == 'approved';
       allow create: if ownsProfile(uid) &&
-        request.resource.data.keys().hasOnly(['schoolCode','schoolName','status','createdAt','email']) &&
-        (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email) &&
+        request.resource.data.keys().hasOnly(['schoolCode','schoolName','status','createdAt','email','fullName','phone']) &&
+        request.resource.data.email == request.auth.token.email && validContact(request.resource.data) &&
         request.resource.data.schoolCode is string &&
         request.resource.data.schoolCode.matches('^[A-Z]{3}[0-9]{4}$') &&
         request.resource.data.schoolName is string &&
@@ -124,25 +172,78 @@ service cloud.firestore {
         request.resource.data.status == 'pending' &&
         request.resource.data.createdAt == request.time;
     }
+    function designatedAdmin(s,u) {
+      let target = getAfter(/databases/$(database)/documents/schools/$(s)/members/$(u)).data;
+      return target.active == true && target.role == 'admin' &&
+        getAfter(assigned(u)).data.schoolId == s;
+    }
+    function schoolAdminGrant(s,u) {
+      return accessAdmin() && getAfter(school(s)).data.active == true &&
+        getAfter(school(s)).data.adminUid == u && getAfter(assigned(u)).data.schoolId == s &&
+        request.resource.data.keys().hasOnly(['active','role']) &&
+        request.resource.data.active == true && request.resource.data.role == 'admin';
+    }
+    function managesSchool(s) {
+      return permitted(s) && get(school(s)).data.adminUid == request.auth.uid &&
+        get(member(s)).data.role == 'admin';
+    }
     match /schools/{s} {
       allow get: if permitted(s) || accessAdmin();
+      allow update: if accessAdmin() && resource.data.active == true &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['adminUid']) &&
+        request.resource.data.adminUid is string &&
+        request.resource.data.adminUid.matches('^[A-Za-z0-9_-]{1,128}$') &&
+        designatedAdmin(s,request.resource.data.adminUid);
+      allow update: if 'adminUid' in resource.data &&
+        canReset(resource.data.adminUid) && !('adminUid' in request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['adminUid']) &&
+        !existsAfter(/databases/$(database)/documents/schools/$(s)/members/$(resource.data.adminUid));
       match /members/{u} {
+        allow delete: if canReset(u) && getAfter(school(s)).data.get('adminUid','') != u;
         allow get: if ownsProfile(u) || accessAdmin();
+        allow list: if managesSchool(s) && resource.data.active == true && resource.data.role == 'teacher';
+        allow update: if (ownsProfile(u) || accessAdmin() || managesSchool(s)) && get(school(s)).data.active == true &&
+          resource.data.active == true && resource.data.role == 'teacher' &&
+          !('fullName' in resource.data) && validName(request.resource.data.fullName) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName']);
         allow create: if validTeacher() && get(school(s)).data.active == true &&
-          (accessAdmin() || (ownsProfile(u) && pilotInvitation(s)));
+          (accessAdmin() || (ownsProfile(u) && pilotInvitation(s)) || invited(s,u));
+        allow create, update: if schoolAdminGrant(s,u);
         allow update: if accessAdmin() && validTeacher() &&
           resource.data.role == 'teacher' && get(school(s)).data.active == true;
       }
+      match /private/invitation {
+        allow get: if managesSchool(s);
+        allow create, update: if permitted(s) && get(school(s)).data.adminUid == request.auth.uid &&
+          get(member(s)).data.role == 'admin' && request.resource.data.keys().hasOnly(['code','active','at']) &&
+          request.resource.data.code is string && request.resource.data.code.matches('^[A-F0-9]{24}$') &&
+          request.resource.data.active is bool && request.resource.data.at == request.time;
+      }
+      match /admissions/{u} {
+        allow delete: if canReset(u);
+        allow create: if request.resource.data.keys().hasOnly(['code','at']) &&
+          request.resource.data.at == request.time && request.resource.data.code is string &&
+          request.resource.data.code.matches('^[A-F0-9]{24}$') &&
+          invited(s,u) && !exists(member(s)) &&
+          getAfter(member(s)).data.active == true && getAfter(member(s)).data.role == 'teacher';
+      }
+      match /roomCatalog/{r} {
+        allow get, list: if permitted(s);
+        allow create: if managesSchool(s) && r.matches('^custom-[0-9a-f]{2,640}$') &&
+          request.resource.data.keys().hasOnly(['name','createdAt']) &&
+          validName(request.resource.data.name) && request.resource.data.name.size() <= 80 &&
+          request.resource.data.createdAt == request.time;
+      }
       match /rooms/{r}/days/{d} {
         allow get: if permitted(s);
-        allow create: if permitted(s) && validDay(s,r,d,[null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]);
+        allow create: if permitted(s) && validDay(s,r,d,[null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]);
         allow update: if permitted(s) && validDay(s,r,d,resource.data.slots);
       }
       match /bookings/{id} {
         allow get: if permitted(s) && (!exists(booking(s,id)) ||
           resource.data.uid == request.auth.uid || reviews(s,resource.data.room));
         allow list: if permitted(s) && (resource.data.uid == request.auth.uid || reviews(s,resource.data.room));
-        allow create: if permitted(s) && validNew(request.resource.data) && linkDay(s,id,request.resource.data);
+        allow create: if permitted(s) && validNew(s,request.resource.data) && linkDay(s,id,request.resource.data);
         allow update: if permitted(s) && activeTime(resource.data) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']) &&
           ((resource.data.uid == request.auth.uid && live(resource.data.status) && request.resource.data.status == 'cancelled') ||
