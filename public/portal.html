@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>eTempah Bilik Khas Sekolah</title>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="portal">
+<header class="site-header">
+  <div class="wrap masthead">
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">eT</span><span>eTempah<small>Bilik Khas Sekolah</small></span></a>
+    <a class="button secondary" href="index.html">Laman Utama</a>
+  </div>
+</header>
+<main>
+<div class="portal-heading">
+  <h1 id="portalTitle">Tempahan bilik sekolah</h1>
+  <p>Semak ketersediaan bilik dan urus tempahan anda.</p>
+</div>
+<aside id="demoBanner" class="demo-banner" hidden>
+  <strong>Mod Demo Guru</strong>
+  <p>Rekod latihan disimpan sementara pada halaman ini. Anda boleh cuba menempah dan membatalkan slot.</p>
+  <a class="button secondary" href="portal.html">Ke Log Masuk Guru</a>
+</aside>
+<section id="schoolAccess" class="access-panel"><h2>Akses sekolah</h2>
+<p class="muted">Log masuk untuk menyemak akses sekolah atau mendaftar minat.</p>
+<p id="schoolDetails" class="muted" hidden></p>
+<div class="actions"><button id="login" class="primary" hidden disabled>Log masuk dengan Google</button><button id="openSchool" hidden>Buka Sekolah</button><button id="logout" hidden>Log Keluar</button></div>
+<form id="demoLogin" hidden>
+  <label>E-mel ujian<input id="demoEmail" type="email" required placeholder="guru@example.test"></label>
+  <label>Kata laluan ujian<input id="demoPassword" type="password" minlength="6" required></label>
+  <div class="actions">
+    <button class="primary" type="submit" value="signin">Log Masuk Ujian</button>
+    <button type="submit" value="register">Cipta Akaun Ujian</button>
+  </div>
+</form>
+<p id="identity" class="muted"></p>
+<form id="schoolRequest" hidden>
+  <h3>Permohonan akses sekolah</h3>
+  <p class="muted">Sahkan maklumat sekolah sebelum menghantar permohonan.</p>
+  <label>Kod sekolah<input id="school" placeholder="Contoh: KBA0030" maxlength="7" pattern="[A-Za-z]{3}[0-9]{4}" required></label>
+  <label>Nama sekolah<input id="schoolName" maxlength="150" required></label>
+  <button class="primary" type="submit">Hantar Permohonan</button>
+</form>
+<p id="schoolRequestStatus" class="status" role="status"></p>
+</section>
+<p id="notice" class="status" role="status"></p>
+<div id="portal" hidden>
+<nav aria-label="Menu utama">
+<button type="button" data-view="schedule" aria-current="page">Jadual Bilik</button>
+<button type="button" data-view="mine">Tempahan Saya</button>
+<button type="button" data-view="review">Semakan Penyelaras</button>
+</nav>
+<div id="schedule" class="grid">
+<section><h2>Jadual Bilik</h2>
+<div class="fields"><label>Bilik<select id="room"><option value="lab">Makmal Komputer</option><option value="library">Pusat Sumber</option><option value="hall">Dewan Sekolah</option><option value="meeting">Bilik Mesyuarat</option></select></label><label>Tarikh<input id="date" type="date"></label></div>
+<p id="roomInfo" class="muted"></p><p><button id="refresh" type="button">Muat Semula Jadual</button></p><div id="slots" class="slots"></div></section>
+<section><h2>Tempah Bilik</h2><p class="muted">Pilih slot kosong pada jadual atau tetapkan waktu di bawah.</p>
+<form id="booking"><div class="fields"><label>Waktu mula<select id="start" required></select></label><label>Waktu tamat<select id="end" required></select></label></div>
+<label>Tujuan<input id="purpose" required maxlength="120" placeholder="Contoh: PdP Reka Bentuk dan Teknologi"></label>
+<label>Kelas atau kumpulan<input id="group" required maxlength="80" placeholder="Contoh: Tahun 5 Amanah"></label>
+<button class="primary">Hantar Tempahan</button></form></section>
+</div>
+<section id="mine" hidden><h2>Tempahan Saya</h2><div id="mineList"></div></section>
+<section id="review" hidden><h2>Semakan Penyelaras</h2><p class="muted">Semakan permohonan Dewan Sekolah.</p><div id="reviewList"></div></section>
+</div>
+</main>
+<script type="module">
+'use strict';
+const rooms = {
+  lab: {name:'Makmal Komputer', info:'Pengesahan automatik'},
+  library: {name:'Pusat Sumber', info:'Pengesahan automatik · NILAM setiap Isnin, 10:00–11:00'},
+  hall: {name:'Dewan Sekolah', info:'Kelulusan penyelaras diperlukan'},
+  meeting: {name:'Bilik Mesyuarat', info:'Pengesahan automatik'}
+};
+const statuses = {approved:'Disahkan', pending:'Dalam Semakan', rejected:'Ditolak', cancelled:'Dibatalkan'};
+const get = id => document.getElementById(id);
+const clock = minutes => String(Math.floor(minutes / 60)).padStart(2,'0') + ':' + String(minutes % 60).padStart(2,'0');
+const malaysiaNow = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0,16);
+const today = () => malaysiaNow().slice(0,10);
+const room = get('room'), date = get('date'), start = get('start'), end = get('end');
+const notice = message => { get('notice').textContent = message; };
+function firestoreApi(db, account, firestore) {
+  const {collection, doc, getDoc, getDocs, limit, orderBy, query, runTransaction,
+    serverTimestamp, Timestamp, where} = firestore;
+  const dayTimestamp = date => Timestamp.fromDate(new Date(date + 'T00:00:00+08:00'));
+  const dayKey = day => String(day.toMillis());
+  const formatRecord = entry => {
+    const data = entry.data();
+    const date = new Date(data.day.toMillis() + 8 * 3600000).toISOString().slice(0,10);
+    return {...data, id:entry.id, date, start:data.start * 30, end:data.end * 30};
+  };
+  return async data => {
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(data.school)) throw Error('Kod sekolah tidak sah.');
+    const uid = account.uid;
+    const bookings = collection(db,'schools',data.school,'bookings');
+    const schedule = (room,key) => doc(db,'schools',data.school,'rooms',room,'days',key);
+    if (data.action === 'load') {
+      const membership = await getDoc(doc(db,'schools',data.school,'members',uid));
+      const member = membership.data();
+      if (!member?.active) throw Error('Akses sekolah belum diaktifkan.');
+      const canReview = member.role === 'admin' || (member.role === 'coordinator' && member.rooms?.includes('hall'));
+      const mineQuery = query(bookings,where('uid','==',uid),orderBy('createdAt','desc'),limit(100));
+      const reviewQuery = query(bookings,where('room','==','hall'),where('status','==','pending'),
+        where('day','>=',dayTimestamp(today())),orderBy('day'),limit(100));
+      const [day,mine,review] = await Promise.all([
+        getDoc(schedule(data.room,dayKey(dayTimestamp(data.date)))),
+        getDocs(mineQuery),canReview ? getDocs(reviewQuery) : null
+      ]);
+      const slots = {};
+      (day.data()?.slots || []).forEach((slot,index) => { if (slot) slots[480 + index * 30] = slot.status; });
+      return {data:{canReview,slots,mine:mine.docs.map(formatRecord),
+        review:(review?.docs || []).map(formatRecord).filter(record => record.date + 'T' + clock(record.start) > malaysiaNow())}};
+    }
+    const booking = doc(bookings,data.id);
+    return runTransaction(db,async tx => {
+      const original = await tx.get(booking);
+      const previous = original.data();
+      let next;
+      if (data.action === 'book') {
+        const day = dayTimestamp(data.date);
+        next = {uid,room:data.room,day,dayKey:dayKey(day),start:data.start / 30,end:data.end / 30,
+          purpose:data.purpose,group:data.group,status:data.room === 'hall' ? 'pending' : 'approved'};
+        if (previous) {
+          const keys = ['uid','room','dayKey','start','end','purpose','group'];
+          if (keys.every(key => previous[key] === next[key])) return {data:{status:previous.status}};
+          throw Error('Rujukan tempahan telah digunakan.');
+        }
+      } else {
+        if (!previous) throw Error('Tempahan tidak dijumpai.');
+        if (previous.status === data.status) return {data:{status:data.status}};
+        next = {...previous,status:data.status};
+      }
+      const dayDoc = schedule(next.room,next.dayKey);
+      const occupied = (await tx.get(dayDoc)).data()?.slots || Array(16).fill(null);
+      const slots = [...occupied];
+      for (let i = next.start - 16; i < next.end - 16; i++) {
+        if (data.action === 'book' && slots[i]) throw Error('Sebahagian slot telah ditempah. Pilih waktu lain.');
+        if (data.action !== 'book' && slots[i]?.id !== data.id) throw Error('Slot ini telah berubah. Muat semula jadual.');
+        slots[i] = ['approved','pending'].includes(next.status) ? {id:data.id,status:next.status} : null;
+      }
+      tx.set(dayDoc,{slots,lastId:data.id,lastStatus:next.status,updatedAt:serverTimestamp()});
+      if (data.action === 'book') tx.set(booking,{...next,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+      else tx.update(booking,{status:next.status,updatedAt:serverTimestamp()});
+      return {data:{status:next.status}};
+    });
+  };
+}
+
+const practiceMode = new URLSearchParams(location.search).get('demo') === '1';
+const local = ['localhost','127.0.0.1'].includes(location.hostname);
+let api, makeId, schoolId, user, snapshot, operationId, pending = false, loadVersion = 0;
+const report = error => {
+  if (error.code === 'permission-denied') notice('Akses sekolah atau tindakan ini belum dibenarkan.');
+  else if (error.code === 'failed-precondition') notice('Semak sama ada indeks Firestore sudah siap.');
+  else if (!error.code && error.message) notice(error.message);
+  else notice('Sambungan gagal. Cuba lagi atau semak tetapan Firebase.');
+};
+async function loadSchedule() {
+  const version = ++loadVersion;
+  snapshot = null;
+  render();
+  if (!user || !schoolId || !date.value || !date.checkValidity()) return;
+  const result = await api({action:'load',school:schoolId,room:room.value,date:date.value});
+  if (version !== loadVersion) return;
+  snapshot = result.data;
+  render();
+}
+function availability(roomId, day, minute) {
+  if (roomId === 'library' && new Date(day + 'T00:00:00Z').getUTCDay() === 1 && minute >= 600 && minute < 660) return 'fixed';
+  if (day + 'T' + clock(minute) <= malaysiaNow()) return 'past';
+  return snapshot.slots[minute] || 'free';
+}
+function options(field, first, last, selection) {
+  field.replaceChildren();
+  for (let minute = first; minute <= last; minute += 30) field.add(new Option(clock(minute), minute));
+  if (selection >= first && selection <= last) field.value = selection;
+}
+function updateEnd(selection) {
+  options(end, Number(start.value) + 30, 960, selection);
+}
+function show(view) {
+  for (const button of document.querySelectorAll('[data-view]')) {
+    const selected = button.dataset.view === view;
+    get(button.dataset.view).hidden = !selected;
+    if (selected) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
+  render();
+}
+function item(tag, content, className) {
+  const element = document.createElement(tag);
+  element.textContent = content;
+  if (className) element.className = className;
+  return element;
+}
+async function changeStatus(id,status) {
+  if (pending || !snapshot) return;
+  pending = true;
+  render();
+  const target = schoolId;
+  try {
+    await api({action:'change',school:target,id,status});
+    if (target === schoolId) {
+      notice('Status tempahan: ' + statuses[status] + '.');
+      await loadSchedule();
+    }
+  } catch (error) { report(error); }
+  finally { pending = false; render(); }
+}
+function recordList(container, records, reviewer) {
+  container.replaceChildren();
+  if (!records.length) container.append(item('p', reviewer ? 'Tiada permohonan untuk disemak.' : 'Belum ada tempahan.'));
+  for (const record of records) {
+    const row = item('div', '', 'record');
+    const day = new Intl.DateTimeFormat('ms-MY', {dateStyle:'long',timeZone:'UTC'}).format(new Date(record.date + 'T00:00:00Z'));
+    row.append(item('h3', rooms[record.room].name), item('p', day + ' · ' + clock(record.start) + '–' + clock(record.end)),
+      item('p', record.purpose + ' · ' + record.group), item('p', statuses[record.status], 'tag'));
+    const actions = item('div', '', 'actions');
+    const allowed = record.date + 'T' + clock(record.start) > malaysiaNow();
+    if (!pending && allowed && ['pending','approved'].includes(record.status)) {
+      const choices = reviewer ? [['Luluskan','approved'],['Tolak','rejected']] : [['Batalkan Tempahan','cancelled']];
+      for (const [label, status] of choices) {
+        const button = item('button',label);
+        button.addEventListener('click', () => changeStatus(record.id,status));
+        actions.append(button);
+      }
+    }
+    row.append(actions);
+    container.append(row);
+  }
+}
+function render() {
+  const slots = get('slots');
+  get('roomInfo').textContent = rooms[room.value].info + ' · 08:00–16:00';
+  slots.replaceChildren();
+  get('booking').querySelector('button').disabled = pending || !snapshot;
+  if (snapshot && date.validity.valid && date.value) {
+    const labels = {free:'Kosong', fixed:'NILAM', pending:'Dalam Semakan', approved:'Ditempah', past:'Telah Berlalu'};
+    for (let minute = 480; minute < 960; minute += 30) {
+      const state = availability(room.value, date.value, minute);
+      const button = item('button','', {approved:'busy',past:'busy',pending:'pending',fixed:'fixed'}[state]);
+      button.append(item('strong', clock(minute)), item('span', labels[state]));
+      button.disabled = state !== 'free';
+      button.addEventListener('click', () => {
+        start.value = minute;
+        updateEnd();
+        get('purpose').focus();
+      });
+      slots.append(button);
+    }
+  }
+  const reviewTab = document.querySelector('[data-view="review"]');
+  reviewTab.hidden = !snapshot?.canReview;
+  recordList(get('mineList'), snapshot?.mine || [], false);
+  recordList(get('reviewList'), snapshot?.review || [], true);
+}
+async function submit(event) {
+  event.preventDefault();
+  if (!snapshot || pending) return;
+  const day = date.value, roomId = room.value, from = Number(start.value), to = Number(end.value);
+  const purpose = get('purpose').value.trim(), group = get('group').value.trim();
+  if (!day || !date.checkValidity() || !purpose || !group || to <= from) {
+    notice('Lengkapkan tarikh, waktu, tujuan dan kelas atau kumpulan.');
+    return;
+  }
+  for (let minute = from; minute < to; minute += 30) {
+    if (availability(roomId, day, minute) !== 'free') {
+      notice('Slot ' + clock(minute) + ' tidak tersedia. Pilih waktu lain.');
+      render();
+      return;
+    }
+  }
+  pending = true;
+  render();
+  const target = schoolId;
+  const payload = {action:'book',school:target,room:roomId,date:day,start:from,end:to,purpose,group};
+  const signature = JSON.stringify(payload);
+  if (operationId?.signature !== signature) operationId = {signature,id:makeId()};
+  try {
+    const result = await api({...payload,id:operationId.id});
+    operationId = null;
+    if (target === schoolId) {
+      get('purpose').value = get('group').value = '';
+      notice('Status tempahan: ' + statuses[result.data.status] + '.');
+      show('mine');
+      await loadSchedule();
+    }
+  } catch (error) { report(error); }
+  finally { pending = false; render(); }
+}
+date.min = date.value = today();
+options(start,480,930);
+updateEnd();
+start.addEventListener('change', () => updateEnd(Number(end.value)));
+get('refresh').addEventListener('click',() => loadSchedule().catch(report));
+room.addEventListener('change',() => loadSchedule().catch(report));
+date.addEventListener('change',() => loadSchedule().catch(report));
+get('booking').addEventListener('submit',submit);
+for (const button of document.querySelectorAll('[data-view]')) button.addEventListener('click', () => { notice(''); show(button.dataset.view); });
+async function openSchool() {
+  if (!user) return;
+  if (!schoolId) return;
+  get('portal').hidden = true;
+  show('schedule');
+  notice('Memuatkan jadual.');
+  try {
+    await loadSchedule();
+    if (snapshot) {
+      get('portal').hidden = false;
+      notice('');
+    }
+  } catch (error) { report(error); }
+}
+function practiceApi(exampleDay) {
+  const bookings = new Map();
+  const sample = {room:'lab', date:exampleDay, start:510, end:570, status:'approved'};
+  const active = record => record.status === 'approved' || record.status === 'pending';
+
+  return async data => {
+    if (data.action === 'load') {
+      const slots = {};
+      for (const record of [sample, ...bookings.values()]) {
+        if (record.room !== data.room || record.date !== data.date || !active(record)) continue;
+        for (let minute = record.start; minute < record.end; minute += 30) {
+          slots[minute] = record.status;
+        }
+      }
+      return {data:{slots, mine:[...bookings.values()].reverse(), canReview:false, review:[]}};
+    }
+
+    if (data.action === 'book') {
+      const status = data.room === 'hall' ? 'pending' : 'approved';
+      bookings.set(data.id, {...data, status});
+      return {data:{status}};
+    }
+
+    const record = bookings.get(data.id);
+    if (!record || data.status !== 'cancelled' || !active(record)) {
+      throw Error('Tempahan demo ini tidak boleh dibatalkan.');
+    }
+    record.status = 'cancelled';
+    return {data:{status:record.status}};
+  };
+}
+
+async function initializePractice() {
+  const nextDay = new Date(today() + 'T00:00:00Z');
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  date.value = nextDay.toISOString().slice(0,10);
+  get('schoolAccess').hidden = true;
+  get('demoBanner').hidden = false;
+  get('portalTitle').textContent = 'Cuba tempahan bilik';
+  user = {uid:'practice'};
+  schoolId = 'practice';
+  api = practiceApi(date.value);
+  let nextId = 0;
+  makeId = () => String(++nextId);
+  await loadSchedule();
+  get('portal').hidden = false;
+}
+
+async function initialize() {
+  const [{initializeApp}, authSdk, firestore] = await Promise.all([
+    import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),
+    import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),
+    import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js')
+  ]);
+  const {connectAuthEmulator, createUserWithEmailAndPassword, getAuth, GoogleAuthProvider,
+    onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut} = authSdk;
+  const {collection, connectFirestoreEmulator, doc, getDoc, getFirestore, serverTimestamp, setDoc} = firestore;
+  const config = local ? {apiKey:'demo-etempah-key',projectId:'demo-etempah-spark',authDomain:'demo-etempah-spark.firebaseapp.com',appId:'1:123456789:web:abcdef'} : {"apiKey":"AIzaSyA-02xK3sbOY0JbUwELV7AfG3aQJG5ndR0","authDomain":"etempah-1742a.firebaseapp.com","projectId":"etempah-1742a","appId":"1:988868510657:web:e0a3d5d124276af1aaa540"};
+  const app = initializeApp(config);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  if (local) {
+    connectAuthEmulator(auth,'http://' + location.hostname + ':9099');
+    connectFirestoreEmulator(db,location.hostname,8080);
+  }
+  if (local) {
+    get('demoLogin').addEventListener('submit', async event => {
+      event.preventDefault();
+      const email = get('demoEmail').value.trim();
+      const password = get('demoPassword').value;
+      if (!email.toLowerCase().endsWith('@example.test')) {
+        notice('Gunakan e-mel rekaan yang berakhir dengan @example.test.');
+        return;
+      }
+      const register = event.submitter?.value === 'register';
+      try {
+        if (register) await createUserWithEmailAndPassword(auth,email,password);
+        else await signInWithEmailAndPassword(auth,email,password);
+        get('demoPassword').value = '';
+      } catch (error) {
+        if (error.code === 'auth/email-already-in-use') notice('E-mel ujian sudah digunakan. Pilih Log Masuk Ujian.');
+        else if (['auth/invalid-credential','auth/wrong-password','auth/user-not-found'].includes(error.code)) {
+          notice('Semak e-mel dan kata laluan ujian, atau cipta akaun ujian baharu.');
+        } else report(error);
+      }
+    });
+  }
+  makeId = () => doc(collection(db,'bookingIds')).id;
+  get('login').addEventListener('click',() => signInWithPopup(auth,new GoogleAuthProvider()).catch(report));
+  get('logout').addEventListener('click',() => signOut(auth).catch(report));
+  get('openSchool').addEventListener('click',openSchool);
+
+  const pilotSchool = {id:'sk-kuala-ketil', code:'KBA0030', name:'SK Kuala Ketil'};
+  const requestForm = get('schoolRequest');
+  const codeInput = get('school');
+  const nameInput = get('schoolName');
+  const requestStatus = get('schoolRequestStatus');
+
+  codeInput.addEventListener('input', () => {
+    const code = codeInput.value.trim().toUpperCase();
+    if (code === pilotSchool.code && !nameInput.value.trim()) nameInput.value = pilotSchool.name;
+    else if (code !== pilotSchool.code && nameInput.value === pilotSchool.name) nameInput.value = '';
+  });
+
+  function showExistingRequest(request) {
+    requestForm.hidden = true;
+    requestStatus.textContent = 'Permohonan ' + request.schoolCode + ' · ' +
+      request.schoolName + ' sedang menunggu pengaktifan.';
+  }
+
+  requestForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const account = user;
+    if (!account || schoolId) return;
+    const schoolCode = codeInput.value.trim().toUpperCase();
+    const schoolName = nameInput.value.trim();
+    if (!/^[A-Z]{3}[0-9]{4}$/.test(schoolCode) || !schoolName) return;
+    const button = requestForm.querySelector('button');
+    button.disabled = true;
+    const reference = doc(db,'schoolAccessRequests',account.uid);
+    try {
+      const existing = await getDoc(reference);
+      if (account !== user) return;
+      if (existing.exists()) {
+        showExistingRequest(existing.data());
+        return;
+      }
+      await setDoc(reference,{schoolCode,schoolName,email:account.email,status:'pending',createdAt:serverTimestamp()});
+      if (account === user) showExistingRequest({schoolCode,schoolName});
+    } catch (error) {
+      if (account === user) report(error);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  onAuthStateChanged(auth,async account => {
+    user = account;
+    loadVersion++;
+    snapshot = null;
+    schoolId = null;
+    get('portal').hidden = true;
+    get('login').hidden = local || Boolean(account);
+    get('demoLogin').hidden = !local || Boolean(account);
+    get('login').disabled = false;
+    get('logout').hidden = !account;
+    get('openSchool').hidden = true;
+    get('schoolDetails').hidden = true;
+    requestForm.hidden = true;
+    requestForm.reset();
+    requestStatus.textContent = '';
+    get('identity').textContent = account?.email || '';
+    notice('');
+    if (account) {
+      try {
+        api = firestoreApi(db,account,firestore);
+        notice('Menyemak akses sekolah.');
+        const assignment = await getDoc(doc(db,'schoolAssignments',account.uid));
+        if (account !== user) return;
+        const assigned = assignment.data();
+        const candidate = assigned ? {id:assigned.schoolId, code:assigned.schoolCode, name:assigned.schoolName} : pilotSchool;
+        if (typeof candidate.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(candidate.id)) {
+          throw Error('Maklumat akses sekolah perlu disemak oleh pentadbir.');
+        }
+        const memberRef = doc(db,'schools',candidate.id,'members',account.uid);
+        const membership = await getDoc(memberRef);
+        if (account !== user) return;
+        let active = membership.data()?.active;
+        if (!membership.exists() && candidate.id === pilotSchool.id && account.emailVerified &&
+            account.email && account.providerData.some(provider => provider.providerId === 'google.com')) {
+          const invitation = await getDoc(doc(db,'pilotTeacherEmails',account.email));
+          if (account !== user) return;
+          if (invitation.exists()) {
+            try {
+              await setDoc(memberRef,{active:true,role:'teacher'});
+            } catch (error) {
+              if (!(await getDoc(memberRef)).data()?.active) throw error;
+            }
+            active = true;
+          }
+        }
+        if (account !== user) return;
+        if (active) {
+          schoolId = candidate.id;
+          const details = get('schoolDetails');
+          details.textContent = candidate.code + ' · ' + candidate.name;
+          details.hidden = false;
+          get('openSchool').hidden = false;
+          await openSchool();
+          if (account === user && snapshot && account.email) {
+            setDoc(doc(db,'schoolUsage',account.uid),{
+              schoolId:candidate.id, email:account.email, lastOpenedAt:serverTimestamp()
+            }).catch(error => console.warn('Rekod penggunaan gagal dikemas kini.',error.code));
+          }
+          return;
+        }
+
+        const existing = await getDoc(doc(db,'schoolAccessRequests',account.uid));
+        if (account !== user) return;
+        notice('');
+        if (existing.exists()) showExistingRequest(existing.data());
+        else requestForm.hidden = false;
+      } catch (error) {
+        if (account === user) report(error);
+      }
+    }
+  });
+}
+(practiceMode ? initializePractice() : initialize()).catch(report);
+</script>
+</body>
+</html>

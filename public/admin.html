@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pentadbiran Akses | eTempah</title>
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body class="portal">
+<header class="site-header">
+  <div class="wrap masthead">
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">eT</span><span>eTempah<small>Bilik Khas Sekolah</small></span></a>
+    <a class="button secondary" href="index.html">Laman Utama</a>
+  </div>
+</header>
+<main>
+  <div class="portal-heading"><h1>Pentadbiran akses</h1><p>Semak permohonan, akses terus dan penggunaan eTempah.</p></div>
+  <div class="actions">
+    <button id="adminLogin" class="primary" disabled>Log masuk dengan Google</button>
+    <button id="adminLogout" hidden>Log Keluar</button>
+  </div>
+  <p id="adminNotice" class="status" role="status"></p>
+  <div id="adminContent" hidden>
+    <section><h2>Permohonan akses</h2><div id="requests"></div></section>
+    <section>
+      <h2>Akses terus SK Kuala Ketil</h2>
+      <p class="muted">Masukkan alamat Google guru yang telah disahkan oleh sekolah.</p>
+      <form id="inviteForm">
+        <label>E-mel guru<input name="email" type="email" maxlength="254" required></label>
+        <button class="primary">Tambah ke senarai akses terus</button>
+      </form>
+      <div id="invites"></div>
+    </section>
+    <section>
+      <h2>Pengguna dan penggunaan</h2>
+      <p class="muted">Aktiviti direkod apabila pengguna berjaya membuka jadual sekolah.</p>
+      <div id="usage"></div>
+    </section>
+  </div>
+</main>
+<script type="module" src="access-admin.js"></script>
+</body>
+</html>

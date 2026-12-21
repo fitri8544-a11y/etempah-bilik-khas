@@ -1,0 +1,154 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function school(s) { return /databases/$(database)/documents/schools/$(s); }
+    function member(s) { return /databases/$(database)/documents/schools/$(s)/members/$(request.auth.uid); }
+    function booking(s,id) { return /databases/$(database)/documents/schools/$(s)/bookings/$(id); }
+    function schedule(s,r,d) { return /databases/$(database)/documents/schools/$(s)/rooms/$(r)/days/$(d); }
+    function permitted(s) {
+      return request.auth != null && get(school(s)).data.active == true &&
+        get(member(s)).data.active == true && get(member(s)).data.role in ['teacher','coordinator','admin'];
+    }
+    function reviews(s,r) {
+      let m = get(member(s)).data;
+      return m.role == 'admin' || (m.role == 'coordinator' && r in m.rooms);
+    }
+    function live(status) { return status in ['approved','pending']; }
+    function activeTime(b) { return b.day + duration.value(b.start * 30, 'm') > request.time; }
+    function validNew(b) {
+      return b.keys().hasOnly(['uid','room','day','dayKey','start','end','purpose','group','status','updatedAt','createdAt']) &&
+        b.uid == request.auth.uid && b.room in ['lab','library','hall','meeting'] &&
+        b.day is timestamp && b.day == timestamp.value(b.day.toMillis()) &&
+        (b.day.toMillis() + 28800000) % 86400000 == 0 &&
+        b.dayKey == string(b.day.toMillis()) &&
+        b.start is int && b.end is int && b.start >= 16 && b.end <= 32 && b.start < b.end &&
+        activeTime(b) &&
+        (b.room != 'library' || (b.day.toMillis() + 28800000 + 259200000) % 604800000 != 0 || b.end <= 20 || b.start >= 22) &&
+        b.purpose is string && b.purpose.size() > 0 && b.purpose.size() <= 120 &&
+        b.group is string && b.group.size() > 0 && b.group.size() <= 80 &&
+        b.status == (b.room == 'hall' ? 'pending' : 'approved') && b.createdAt == request.time;
+    }
+    function linkDay(s,id,b) {
+      let d = getAfter(schedule(s,b.room,b.dayKey)).data;
+      return b.updatedAt == request.time && d.updatedAt == request.time && d.lastId == id && d.lastStatus == b.status;
+    }
+    function slot(old,next,b,id,k) {
+      return (k + 16 >= b.start && k + 16 < b.end)
+        ? ((old[k] == null || old[k].id == id) &&
+          ((live(b.status) && next[k] == {'id':id,'status':b.status}) || (!live(b.status) && next[k] == null)))
+        : next[k] == old[k];
+    }
+    function validDay(s,r,d,old) {
+      let x = request.resource.data;
+      let i = x.lastId;
+      let p = booking(s,i);
+      let b = getAfter(p).data;
+      let next = x.slots;
+      return x.keys().hasOnly(['lastId','lastStatus','slots','updatedAt']) &&
+        i is string && i.matches('^[A-Za-z0-9]{20}$') &&
+        x.updatedAt == request.time && b.updatedAt == request.time &&
+        b.room == r && b.dayKey == d && b.status == x.lastStatus &&
+        (!exists(p) || get(p).data.status != b.status) &&
+        next is list && next.size() == 16 &&
+          slot(old, next, b, i, 0) &&
+          slot(old, next, b, i, 1) &&
+          slot(old, next, b, i, 2) &&
+          slot(old, next, b, i, 3) &&
+          slot(old, next, b, i, 4) &&
+          slot(old, next, b, i, 5) &&
+          slot(old, next, b, i, 6) &&
+          slot(old, next, b, i, 7) &&
+          slot(old, next, b, i, 8) &&
+          slot(old, next, b, i, 9) &&
+          slot(old, next, b, i, 10) &&
+          slot(old, next, b, i, 11) &&
+          slot(old, next, b, i, 12) &&
+          slot(old, next, b, i, 13) &&
+          slot(old, next, b, i, 14) &&
+          slot(old, next, b, i, 15);
+    }
+    function ownsProfile(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function accessAdmin() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/accessAdmins/$(request.auth.uid));
+    }
+    function pilotInvitation(s) {
+      return s == 'sk-kuala-ketil' && request.auth.token.email_verified == true &&
+        request.auth.token.firebase.sign_in_provider == 'google.com' &&
+        exists(/databases/$(database)/documents/pilotTeacherEmails/$(request.auth.token.email));
+    }
+    function validTeacher() {
+      return request.resource.data.keys().hasOnly(['active','role']) &&
+        request.resource.data.active == true && request.resource.data.role == 'teacher';
+    }
+    match /accessAdmins/{uid} {
+      allow get: if ownsProfile(uid);
+    }
+    match /pilotTeacherEmails/{email} {
+      allow get: if accessAdmin() ||
+        (request.auth != null && request.auth.token.email == email);
+      allow list, create, delete: if accessAdmin();
+    }
+    match /schoolUsage/{uid} {
+      allow read: if accessAdmin();
+      allow create, update: if ownsProfile(uid) &&
+        request.resource.data.keys().hasOnly(['schoolId','email','lastOpenedAt']) &&
+        request.resource.data.schoolId is string &&
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.lastOpenedAt == request.time &&
+        permitted(request.resource.data.schoolId);
+    }
+    match /schoolAssignments/{uid} {
+      allow get: if ownsProfile(uid) || accessAdmin();
+      allow list: if accessAdmin();
+      allow create: if accessAdmin() &&
+        request.resource.data.keys().hasOnly(['schoolId','schoolCode','schoolName']) &&
+        get(school(request.resource.data.schoolId)).data.active == true;
+    }
+    match /schoolAccessRequests/{uid} {
+      allow get: if ownsProfile(uid) || accessAdmin();
+      allow list: if accessAdmin();
+      allow update: if accessAdmin() && resource.data.status == 'pending' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+        request.resource.data.status == 'approved';
+      allow create: if ownsProfile(uid) &&
+        request.resource.data.keys().hasOnly(['schoolCode','schoolName','status','createdAt','email']) &&
+        (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email) &&
+        request.resource.data.schoolCode is string &&
+        request.resource.data.schoolCode.matches('^[A-Z]{3}[0-9]{4}$') &&
+        request.resource.data.schoolName is string &&
+        request.resource.data.schoolName.size() > 0 &&
+        request.resource.data.schoolName.size() <= 150 &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.createdAt == request.time;
+    }
+    match /schools/{s} {
+      allow get: if permitted(s) || accessAdmin();
+      match /members/{u} {
+        allow get: if ownsProfile(u) || accessAdmin();
+        allow create: if validTeacher() && get(school(s)).data.active == true &&
+          (accessAdmin() || (ownsProfile(u) && pilotInvitation(s)));
+        allow update: if accessAdmin() && validTeacher() &&
+          resource.data.role == 'teacher' && get(school(s)).data.active == true;
+      }
+      match /rooms/{r}/days/{d} {
+        allow get: if permitted(s);
+        allow create: if permitted(s) && validDay(s,r,d,[null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]);
+        allow update: if permitted(s) && validDay(s,r,d,resource.data.slots);
+      }
+      match /bookings/{id} {
+        allow get: if permitted(s) && (!exists(booking(s,id)) ||
+          resource.data.uid == request.auth.uid || reviews(s,resource.data.room));
+        allow list: if permitted(s) && (resource.data.uid == request.auth.uid || reviews(s,resource.data.room));
+        allow create: if permitted(s) && validNew(request.resource.data) && linkDay(s,id,request.resource.data);
+        allow update: if permitted(s) && activeTime(resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']) &&
+          ((resource.data.uid == request.auth.uid && live(resource.data.status) && request.resource.data.status == 'cancelled') ||
+           (reviews(s,resource.data.room) && resource.data.status == 'pending' && request.resource.data.status in ['approved','rejected'])) &&
+          linkDay(s,id,request.resource.data);
+      }
+    }
+  }
+}

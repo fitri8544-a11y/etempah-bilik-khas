@@ -1,0 +1,13 @@
+{
+  "projects": {},
+  "targets": {
+    "etempah-1742a": {
+      "hosting": {
+        "etempah": [
+          "etempah"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
