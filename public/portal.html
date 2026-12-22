@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/etempah-apple-180.png">
   <link rel="stylesheet" href="theme.css?v=pwa-v1">
   <script src="pwa.js" defer></script>
-<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="dashboard.css?v=pendaftaran-2">
 </head>
 <body class="portal">
 <header class="site-header">
@@ -53,8 +53,21 @@
     <button type="submit" value="register">Cipta Akaun Ujian</button>
   </div>
 </form>
-<form id="codeEnrollment" hidden>
-  <h3>Aktifkan akses guru</h3>
+<div id="accessChoices" class="access-choices" hidden>
+  <h2>Pilih cara mendapatkan akses</h2>
+  <div class="access-choice-grid">
+    <button id="chooseInvite" type="button" aria-controls="codeEnrollment" aria-expanded="false">
+      <strong>Saya ada kod jemputan</strong>
+      <span>Gunakan kod daripada Admin Sekolah untuk terus aktifkan akses.</span>
+    </button>
+    <button id="chooseRequest" type="button" aria-controls="schoolRequest" aria-expanded="false">
+      <strong>Saya tiada kod jemputan</strong>
+      <span>Hantar permohonan dan tunggu semakan Admin Sistem.</span>
+    </button>
+  </div>
+</div>
+<form id="codeEnrollment" class="access-registration" hidden>
+  <h3 tabindex="-1">Aktifkan akses dengan kod jemputan</h3><p class="muted">Semak kod sekolah dahulu untuk membuka ruangan maklumat guru dan kod jemputan.</p>
   <label>Kod sekolah<input id="entrySchoolCode" placeholder="Contoh: KBA0030" maxlength="7" required></label>
   <button id="checkSchoolCode" type="button">Semak Sekolah</button>
   <p id="entrySchoolName" class="status" aria-live="polite"></p>
@@ -63,12 +76,12 @@
       <label>Nama penuh<input id="entryContactName" autocomplete="name" maxlength="120"></label>
       <label>No. telefon<input id="entryContactPhone" type="tel" autocomplete="tel" maxlength="24" placeholder="Contoh: 0123456789"></label>
     </div>
-    <label>Kod jemputan<input id="entryInviteCode" maxlength="40" autocomplete="off" spellcheck="false"></label>
+    <label>Kod jemputan<input id="entryInviteCode" placeholder="Masukkan kod daripada Admin Sekolah" maxlength="40" autocomplete="off" spellcheck="false"></label>
     <button id="activateSchool" class="primary">Aktifkan Akses</button>
   </div>
 </form>
-<form id="schoolRequest" hidden>
-  <h3>Permohonan akses sekolah</h3>
+<form id="schoolRequest" class="access-registration" hidden>
+  <h3 tabindex="-1">Mohon akses sekolah</h3>
   <p class="muted">Sahkan maklumat sekolah sebelum menghantar permohonan.</p>
   <label>Kod sekolah<input id="school" placeholder="Contoh: KBA0030" maxlength="7" pattern="[A-Za-z]{3}[0-9]{4}" required></label>
   <label>Nama sekolah<input id="schoolName" maxlength="150" required></label>
@@ -78,7 +91,7 @@
     </div>
     <button class="primary" type="submit">Hantar Permohonan</button>
 </form>
-<p id="schoolRequestStatus" class="status" role="status"></p>
+<p id="schoolRequestStatus" tabindex="-1" class="status" role="status" hidden></p>
 </section>
 <nav id="schoolWorkspaceNav" class="role-navigation school-workspace-nav" aria-label="Menu Admin Sekolah" hidden>
   <button id="schoolManageTab" type="button" aria-current="page" aria-controls="schoolInvitePanel">Pengurusan Jemputan</button>
@@ -547,6 +560,24 @@ async function initialize() {
   const requestStatus = get('schoolRequestStatus');
 
   const enrollment = get('codeEnrollment');
+  const choices = get('accessChoices');
+  const inviteChoice = get('chooseInvite'), requestChoice = get('chooseRequest');
+  let requestExists = false;
+  function showAccessChoice(choice, focus = false) {
+    const showInvite = choice === 'invite';
+    const showRequest = choice === 'request';
+    enrollment.hidden = !showInvite;
+    requestForm.hidden = !showRequest || requestExists;
+    requestStatus.hidden = !requestExists || showInvite;
+    inviteChoice.setAttribute('aria-expanded',String(!enrollment.hidden));
+    requestChoice.setAttribute('aria-expanded',String(!requestForm.hidden));
+    if (focus) {
+      if (showRequest && requestExists) requestStatus.focus();
+      else (showInvite ? enrollment : requestForm).querySelector('h3').focus();
+    }
+  }
+  inviteChoice.addEventListener('click',() => { notice(''); showAccessChoice('invite',true); });
+  requestChoice.addEventListener('click',() => { notice(''); showAccessChoice('request',true); });
   const invitePanel = get('schoolInvitePanel');
   function readContact(prefix) {
     const fullName = get(prefix + 'ContactName').value.trim();
@@ -826,7 +857,8 @@ async function initialize() {
   });
 
   function showExistingRequest(request) {
-    requestForm.hidden = true;
+    requestExists = true;
+    showAccessChoice(enrollment.hidden ? 'request' : 'invite');
     requestStatus.textContent = 'Permohonan ' + request.schoolCode + ' · ' +
       request.schoolName + ' sedang menunggu pengaktifan.';
   }
@@ -887,6 +919,9 @@ async function initialize() {
     get('openSchool').hidden = true;
     get('schoolDetails').hidden = true;
     requestForm.hidden = true;
+    choices.hidden = true;
+    requestExists = false;
+    showAccessChoice(null);
     requestForm.reset();
     enrollmentVersion++;
     selectedSchool = null;
@@ -964,9 +999,9 @@ async function initialize() {
         const existing = await getDoc(doc(db,'schoolAccessRequests',account.uid));
         if (account !== user) return;
         notice('');
-        enrollment.hidden = false;
+        choices.hidden = false;
         if (existing.exists()) showExistingRequest(existing.data());
-        else requestForm.hidden = false;
+        else showAccessChoice(null);
       } catch (error) {
         if (account === user) report(error);
       }

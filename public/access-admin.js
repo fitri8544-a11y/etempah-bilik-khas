@@ -1,4 +1,4 @@
-const firebaseConfig = {"apiKey":"AIzaSyA-02xK3sbOY0JbUwELV7AfG3aQJG5ndR0","authDomain":"etempah-1742a.firebaseapp.com","projectId":"etempah-1742a","appId":"1:988868510657:web:e0a3d5d124276af1aaa540"};
+const firebaseConfig = {"apiKey":"AIzaSyA-02xK3sbOY0JbUwELV7AfG3aQJG5ndR0","authDomain":"etempah-1742a.firebaseapp.com","projectId":"etempah-1742a","appId":"1:988868510657:web:e0a3d5d124276af1aaa540","messagingSenderId":"988868510657"};
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {collection, deleteDoc, deleteField, doc, getDoc, getDocs, getFirestore, runTransaction, setDoc} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
@@ -6,6 +6,8 @@ import {collection, deleteDoc, deleteField, doc, getDoc, getDocs, getFirestore, 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+
+let adminPush;
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({prompt:'select_account'});
 const get = id => document.getElementById(id);
@@ -153,6 +155,7 @@ async function refresh() {
   for (const request of requests.docs) {
     const data = request.data();
     const row = add(requestList,'div','');
+    row.id = 'request-' + request.id;
     row.className = 'record';
     add(row,'h3',data.schoolCode + ' · ' + data.schoolName);
     const assignment = linked.get(request.id);
@@ -250,7 +253,12 @@ get('inviteForm').addEventListener('submit',async event => {
   finally { button.disabled = false; }
 });
 get('adminLogin').addEventListener('click',() => signInWithPopup(auth,provider).catch(report));
-get('adminLogout').addEventListener('click',() => signOut(auth).catch(report));
+get('adminLogout').addEventListener('click',async () => {
+  try {
+    await adminPush?.forgetAccount(auth.currentUser);
+    await signOut(auth);
+  } catch { message('Log keluar belum selesai. Semak sambungan dan cuba lagi.'); }
+});
 onAuthStateChanged(auth,async account => {
   get('adminIdentity').textContent = account?.email || '';
   get('adminIdentity').hidden = !account;
@@ -269,6 +277,23 @@ onAuthStateChanged(auth,async account => {
       return;
     }
     await refresh();
-    if (account === auth.currentUser) get('adminContent').hidden = false;
+    if (account === auth.currentUser) {
+      get('adminContent').hidden = false;
+      import('./admin-push.js').then(({connectAdminPush}) => {
+        if (account !== auth.currentUser) return;
+        adminPush ||= connectAdminPush(app,db,auth);
+        return adminPush.show(account);
+      }).catch(() => { get('pushStatus').textContent = 'Modul notifikasi gagal dimuatkan.'; });
+      const requestId = new URLSearchParams(location.search).get('request');
+      const target = requestId && document.getElementById('request-' + requestId);
+      if (target) {
+        showAdminView('requestsPanel');
+        target.tabIndex = -1;
+        target.focus();
+      }
+    }
   } catch (error) { if (account === auth.currentUser) report(error); }
 });
+
+
+

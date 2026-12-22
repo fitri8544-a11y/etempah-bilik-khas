@@ -59,3 +59,15 @@ body[data-workspace="teacher"] #schoolAccess, body[data-workspace="school"] #sch
 .demo-room-tools summary { cursor:pointer; width:fit-content; font-weight:750; color:#294438; padding-block:4px; }
 .demo-room-tools summary:focus-visible { outline:2px solid currentColor; outline-offset:4px; }
 .demo-room-tools p { margin-top:8px; }
+
+
+.access-choices { margin-top:20px; }
+.access-choices h2 { margin:0 0 12px; }
+.access-choice-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.access-choice-grid button { padding:16px; text-align:left; display:grid; gap:5px; justify-items:start; }
+.access-choice-grid button span { font-weight:400; color:#455964; }
+.access-choice-grid button[aria-expanded="true"] { border-color:#126152; background:#eaf6f1; }
+.access-registration { margin-top:18px; padding:clamp(14px,3vw,24px); border:1px solid var(--line); border-radius:12px; background:#f8fbfc; }
+.access-registration h3 { margin:0 0 8px; }
+.access-registration input { max-width:100%; }
+@media (max-width:620px) { .access-choice-grid { grid-template-columns:1fr; } }

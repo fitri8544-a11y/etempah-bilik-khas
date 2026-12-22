@@ -115,6 +115,19 @@ service cloud.firestore {
       return accessAdmin() && request.auth.uid != uid &&
         !exists(/databases/$(database)/documents/accessAdmins/$(uid));
     }
+    function ownsPushDevice(key,uid) {
+      return request.auth != null && uid == request.auth.uid &&
+        uid.matches('^[A-Za-z0-9_-]+$') &&
+        key.matches('^' + uid + '_[a-f0-9-]{36}$');
+    }
+    match /adminPushDevices/{key} {
+      allow get: if accessAdmin() && ownsPushDevice(key,request.auth.uid);
+      allow create, update: if accessAdmin() && ownsPushDevice(key,request.resource.data.uid) &&
+        request.resource.data.keys().hasOnly(['uid','token','updatedAt']) &&
+        request.resource.data.token is string && request.resource.data.token.size() > 0 &&
+        request.resource.data.token.size() <= 4096 && request.resource.data.updatedAt == request.time;
+      allow delete: if request.auth != null && ownsPushDevice(key,request.auth.uid);
+    }
     match /accessAdmins/{uid} {
       allow get: if ownsProfile(uid) || accessAdmin();
     }
@@ -253,3 +266,5 @@ service cloud.firestore {
     }
   }
 }
+
+

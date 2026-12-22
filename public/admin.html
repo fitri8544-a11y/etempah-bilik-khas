@@ -29,6 +29,12 @@
   </div></div>
   <p id="adminNotice" class="status" role="status"></p>
   <div id="adminContent" hidden>
+    <section aria-labelledby="pushHeading">
+      <h2 id="pushHeading">Notifikasi Permohonan</h2>
+      <div class="actions"><button id="enablePush" type="button" disabled>Aktifkan Notifikasi</button>
+        <button id="disablePush" type="button" disabled>Nyahaktifkan Peranti</button></div>
+      <p id="pushStatus" class="status" role="status"></p>
+    </section>
     <nav class="dashboard-metrics" aria-label="Menu Admin Sistem">
       <button type="button" data-admin-view="requestsPanel" aria-current="page"><strong id="pendingCount">0</strong><span>Permohonan dan Pelantikan</span></button>
       <button type="button" data-admin-view="usagePanel"><strong id="registeredCount">0</strong><span>Pengguna dan Penggunaan</span></button>
@@ -75,3 +81,4 @@
 <script type="module" src="access-admin.js"></script>
 </body>
 </html>
+
