@@ -21,7 +21,7 @@ service cloud.firestore {
          exists(/databases/$(database)/documents/schools/$(s)/roomCatalog/$(r)));
     }
     function validNew(s,b) {
-      return b.keys().hasOnly(['uid','room','day','dayKey','start','end','purpose','group','status','updatedAt','createdAt']) &&
+      return b.keys().hasOnly(['uid','room','day','dayKey','start','end','purpose','group','teacherName','status','updatedAt','createdAt']) &&
         b.uid == request.auth.uid && bookableRoom(s,b.room) &&
         b.day is timestamp && b.day == timestamp.value(b.day.toMillis()) &&
         (b.day.toMillis() + 28800000) % 86400000 == 0 &&
@@ -29,6 +29,7 @@ service cloud.firestore {
         b.start is int && b.end is int && b.start >= 16 && b.end <= 34 && b.start < b.end &&
         activeTime(b) &&
         (b.room != 'library' || (b.day.toMillis() + 28800000 + 259200000) % 604800000 != 0 || b.end <= 20 || b.start >= 22) &&
+        (!('teacherName' in b) || validName(b.teacherName)) &&
         b.purpose is string && b.purpose.size() > 0 && b.purpose.size() <= 120 &&
         b.group is string && b.group.size() > 0 && b.group.size() <= 80 &&
         b.status == (b.room == 'hall' ? 'pending' : 'approved') && b.createdAt == request.time;
@@ -249,6 +250,7 @@ service cloud.firestore {
       }
       match /rooms/{r}/days/{d} {
         allow get: if permitted(s);
+        allow list: if permitted(s) && request.query.limit <= 31;
         allow create: if permitted(s) && validDay(s,r,d,[null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]);
         allow update: if permitted(s) && validDay(s,r,d,resource.data.slots);
       }

@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/etempah-apple-180.png">
   <link rel="stylesheet" href="theme.css?v=pwa-v1">
   <script src="pwa.js" defer></script>
-<link rel="stylesheet" href="dashboard.css?v=pendaftaran-2">
+<link rel="stylesheet" href="dashboard.css?v=kalendar-1">
 </head>
 <body class="portal">
 <header class="site-header">
@@ -129,15 +129,30 @@
 <button type="button" data-view="mine">Tempahan Saya</button>
 <button type="button" data-view="review">Semakan Penyelaras</button>
 </nav>
-<div id="schedule" class="grid">
-<section><h2>Jadual Bilik</h2>
+<div id="schedule" class="grid calendar-schedule">
+<section class="room-calendar" aria-labelledby="roomCalendarHeading">
+  <h2 id="roomCalendarHeading">Kalendar Tempahan Bilik</h2>
 <div class="fields"><label>Bilik<select id="room"><option value="lab">Makmal Komputer</option><option value="library">Pusat Sumber</option><option value="hall">Dewan Sekolah</option><option value="meeting">Bilik Mesyuarat</option></select></label><label>Tarikh<input id="date" type="date"></label></div>
+  <div class="calendar-toolbar">
+    <h3 id="monthTitle" aria-live="polite"></h3>
+    <button id="calendarToday" type="button">Hari Ini</button>
+    <button id="previousMonth" type="button" aria-label="Bulan sebelumnya">‹</button>
+    <button id="nextMonth" type="button" aria-label="Bulan seterusnya">›</button>
+  </div>
+  <div class="calendar-weekdays" aria-hidden="true"><span>Aha</span><span>Isn</span><span>Sel</span><span>Rab</span><span>Kha</span><span>Jum</span><span>Sab</span></div>
+  <div id="calendarDays" class="calendar-days" role="group" aria-label="Tarikh tempahan"></div>
+  <p id="calendarStatus" class="muted" role="status"></p>
+</section>
+<div class="calendar-details">
+<section><h2>Slot Tempahan Harian</h2>
 <p id="roomInfo" class="muted"></p><p><button id="refresh" type="button">Muat Semula Jadual</button></p><div id="slots" class="slots"></div></section>
-<section><h2>Tempah Bilik</h2><p class="muted">Pilih slot kosong pada jadual atau tetapkan waktu di bawah.</p>
+<section><h2>Tempah Bilik</h2><p class="muted">Pilih slot tersedia pada jadual atau tetapkan waktu di bawah.</p>
 <form id="booking"><div class="fields"><label>Waktu mula<select id="start" required></select></label><label>Waktu tamat<select id="end" required></select></label></div>
+<label>Nama guru (jika menempah bagi pihak guru lain)<input id="teacherName" maxlength="120" placeholder="Contoh: Nur Aisyah binti Ahmad"></label>
 <label>Tujuan<input id="purpose" required maxlength="120" placeholder="Contoh: PdP Reka Bentuk dan Teknologi"></label>
 <label>Kelas atau kumpulan<input id="group" required maxlength="80" placeholder="Contoh: Tahun 5 Amanah"></label>
 <button class="primary">Hantar Tempahan</button></form></section>
+</div>
 </div>
 <section id="mine" hidden><h2>Tempahan Saya</h2><div id="mineList"></div></section>
 <section id="review" hidden><h2>Semakan Penyelaras</h2><p class="muted">Semakan permohonan Dewan Sekolah.</p><div id="reviewList"></div></section>
@@ -185,7 +200,7 @@ const today = () => malaysiaNow().slice(0,10);
 const room = get('room'), date = get('date'), start = get('start'), end = get('end');
 const notice = message => { get('notice').textContent = message; };
 function firestoreApi(db, account, firestore) {
-  const {collection, doc, getDoc, getDocs, limit, orderBy, query, runTransaction,
+  const {collection, doc, documentId, getDoc, getDocs, limit, orderBy, query, runTransaction,
     serverTimestamp, Timestamp, where} = firestore;
   const dayTimestamp = date => Timestamp.fromDate(new Date(date + 'T00:00:00+08:00'));
   const dayKey = day => String(day.toMillis());
@@ -199,6 +214,17 @@ function firestoreApi(db, account, firestore) {
     const uid = account.uid;
     const bookings = collection(db,'schools',data.school,'bookings');
     const schedule = (room,key) => doc(db,'schools',data.school,'rooms',room,'days',key);
+    if (data.action === 'month') {
+      const days = collection(db,'schools',data.school,'rooms',data.room,'days');
+      const results = await getDocs(query(days, where(documentId(),'>=',dayKey(dayTimestamp(data.first))),
+        where(documentId(),'<',dayKey(dayTimestamp(data.until))),limit(31)));
+      return {data:Object.fromEntries(results.docs.map(entry => {
+        const iso = new Date(Number(entry.id) + 8 * 3600000).toISOString().slice(0,10);
+        const slots = entry.data().slots || [];
+        return [iso,{approved:slots.filter(slot => slot?.status === 'approved').length,
+          pending:slots.filter(slot => slot?.status === 'pending').length}];
+      }))};
+    }
     if (data.action === 'load') {
       const membership = await getDoc(doc(db,'schools',data.school,'members',uid));
       const member = membership.data();
@@ -224,9 +250,9 @@ function firestoreApi(db, account, firestore) {
       if (data.action === 'book') {
         const day = dayTimestamp(data.date);
         next = {uid,room:data.room,day,dayKey:dayKey(day),start:data.start / 30,end:data.end / 30,
-          purpose:data.purpose,group:data.group,status:data.room === 'hall' ? 'pending' : 'approved'};
+          purpose:data.purpose,group:data.group,...(data.teacherName ? {teacherName:data.teacherName} : {}),status:data.room === 'hall' ? 'pending' : 'approved'};
         if (previous) {
-          const keys = ['uid','room','dayKey','start','end','purpose','group'];
+          const keys = ['uid','room','dayKey','start','end','purpose','group','teacherName'];
           if (keys.every(key => previous[key] === next[key])) return {data:{status:previous.status}};
           throw Error('Rujukan tempahan telah digunakan.');
         }
@@ -270,6 +296,103 @@ async function loadSchedule() {
   snapshot = result.data;
   render();
 }
+let shownMonth = today().slice(0,7);
+let monthSlots = {};
+let calendarVersion = 0;
+const monthLabel = new Intl.DateTimeFormat('ms-MY',{month:'long',year:'numeric',timeZone:'UTC'});
+const fullDateLabel = new Intl.DateTimeFormat('ms-MY',{dateStyle:'full',timeZone:'UTC'});
+function moveMonth(month, offset) {
+  const first = new Date(month + '-01T00:00:00Z');
+  first.setUTCMonth(first.getUTCMonth() + offset);
+  return first.toISOString().slice(0,7);
+}
+function renderCalendar() {
+  const first = new Date(shownMonth + '-01T00:00:00Z');
+  const startDay = first.getUTCDay();
+  const lastDay = new Date(moveMonth(shownMonth,1) + '-01T00:00:00Z');
+  lastDay.setUTCDate(0);
+  const cellCount = Math.ceil((startDay + lastDay.getUTCDate()) / 7) * 7;
+  get('monthTitle').textContent = monthLabel.format(first);
+  get('previousMonth').disabled = shownMonth <= today().slice(0,7);
+  const cells = [];
+  for (let i = 0; i < cellCount; i++) {
+    const day = new Date(first);
+    day.setUTCDate(i - startDay + 1);
+    const iso = day.toISOString().slice(0,10);
+    const outside = iso.slice(0,7) !== shownMonth;
+    if (outside) {
+      cells.push(item('span',String(day.getUTCDate()),'calendar-day outside-month'));
+      continue;
+    }
+    const button = item('button','','calendar-day');
+    button.type = 'button';
+    button.disabled = iso < today();
+    button.setAttribute('aria-pressed',String(iso === date.value));
+    button.append(item('strong',String(day.getUTCDate())));
+    const counts = monthSlots[iso];
+    const summary = [];
+    if (counts?.approved) {
+      summary.push(counts.approved + ' slot ditempah');
+      button.append(item('span',counts.approved + ' Ditempah','calendar-mark booked'));
+    }
+    if (counts?.pending) {
+      summary.push(counts.pending + ' slot dalam semakan');
+      button.append(item('span',counts.pending + ' Semakan','calendar-mark reviewing'));
+    }
+    button.setAttribute('aria-label',fullDateLabel.format(day) + (summary.length ? ', ' + summary.join(', ') : ''));
+    button.addEventListener('click',() => {
+      date.value = iso;
+      renderCalendar();
+      const selected = get('calendarDays').querySelector('[aria-pressed="true"]');
+      selected?.focus();
+      loadSchedule().catch(report);
+    });
+    cells.push(button);
+  }
+  get('calendarDays').replaceChildren(...cells);
+}
+async function refreshCalendar() {
+  const version = ++calendarVersion;
+  const account = user, school = schoolId;
+  monthSlots = {};
+  renderCalendar();
+  const message = get('calendarStatus');
+  if (!account || !school) { message.textContent = ''; return; }
+  message.textContent = 'Memuatkan ringkasan tempahan…';
+  try {
+    const result = await api({action:'month',school,room:room.value,
+      first:shownMonth + '-01',until:moveMonth(shownMonth,1) + '-01'});
+    if (version !== calendarVersion || account !== user || school !== schoolId) return;
+    monthSlots = result.data;
+    message.textContent = 'Pilih tarikh untuk melihat slot tersedia.';
+    renderCalendar();
+  } catch {
+    if (version !== calendarVersion || account !== user || school !== schoolId) return;
+    message.textContent = 'Ringkasan bulanan gagal dimuatkan. Jadual harian masih boleh disemak.';
+  }
+}
+function syncCalendarDate() {
+  if (date.value && date.checkValidity() && shownMonth !== date.value.slice(0,7)) {
+    shownMonth = date.value.slice(0,7);
+    refreshCalendar();
+  } else renderCalendar();
+}
+get('previousMonth').addEventListener('click',() => {
+  if (shownMonth <= today().slice(0,7)) return;
+  shownMonth = moveMonth(shownMonth,-1);
+  refreshCalendar();
+});
+get('nextMonth').addEventListener('click',() => {
+  shownMonth = moveMonth(shownMonth,1);
+  refreshCalendar();
+});
+get('calendarToday').addEventListener('click',() => {
+  date.value = today();
+  shownMonth = date.value.slice(0,7);
+  refreshCalendar();
+  loadSchedule().catch(report);
+});
+
 function availability(roomId, day, minute) {
   if (roomId === 'library' && new Date(day + 'T00:00:00Z').getUTCDay() === 1 && minute >= 600 && minute < 660) return 'fixed';
   if (day + 'T' + clock(minute) <= malaysiaNow()) return 'past';
@@ -308,6 +431,7 @@ async function changeStatus(id,status) {
     if (target === schoolId) {
       notice('Status tempahan: ' + statuses[status] + '.');
       await loadSchedule();
+      refreshCalendar();
     }
   } catch (error) { report(error); }
   finally { pending = false; render(); }
@@ -320,6 +444,7 @@ function recordList(container, records, reviewer) {
     const day = new Intl.DateTimeFormat('ms-MY', {dateStyle:'long',timeZone:'UTC'}).format(new Date(record.date + 'T00:00:00Z'));
     row.append(item('h3', rooms[record.room]?.name || 'Bilik khas'), item('p', day + ' · ' + clock(record.start) + '–' + clock(record.end)),
       item('p', record.purpose + ' · ' + record.group), item('p', statuses[record.status], 'tag'));
+    if (record.teacherName) row.append(item('p','Tempahan bagi pihak: ' + record.teacherName));
     const actions = item('div', '', 'actions');
     const allowed = record.date + 'T' + clock(record.start) > malaysiaNow();
     if (!pending && allowed && ['pending','approved'].includes(record.status)) {
@@ -340,7 +465,7 @@ function render() {
   slots.replaceChildren();
   get('booking').querySelector('button').disabled = pending || !snapshot;
   if (snapshot && date.validity.valid && date.value) {
-    const labels = {free:'Kosong', fixed:'NILAM', pending:'Dalam Semakan', approved:'Ditempah', past:'Telah Berlalu'};
+    const labels = {free:'Tersedia', fixed:'NILAM', pending:'Dalam Semakan', approved:'Ditempah', past:'Telah Berlalu'};
     for (let minute = openingMinute; minute < closingMinute; minute += 30) {
       const state = availability(room.value, date.value, minute);
       const button = item('button','', {approved:'busy',past:'busy',pending:'pending',fixed:'fixed'}[state]);
@@ -364,6 +489,12 @@ async function submit(event) {
   if (!snapshot || pending) return;
   const day = date.value, roomId = room.value, from = Number(start.value), to = Number(end.value);
   const purpose = get('purpose').value.trim(), group = get('group').value.trim();
+  const teacherName = get('teacherName').value.trim();
+  if (teacherName && (teacherName.length < 2 || teacherName.length > 120)) {
+    notice('Masukkan nama guru antara 2 hingga 120 aksara.');
+    get('teacherName').focus();
+    return;
+  }
   if (!day || !date.checkValidity() || !purpose || !group || to <= from) {
     notice('Lengkapkan tarikh, waktu, tujuan dan kelas atau kumpulan.');
     return;
@@ -378,17 +509,18 @@ async function submit(event) {
   pending = true;
   render();
   const target = schoolId;
-  const payload = {action:'book',school:target,room:roomId,date:day,start:from,end:to,purpose,group};
+  const payload = {action:'book',school:target,room:roomId,date:day,start:from,end:to,purpose,group,...(teacherName ? {teacherName} : {})};
   const signature = JSON.stringify(payload);
   if (operationId?.signature !== signature) operationId = {signature,id:makeId()};
   try {
     const result = await api({...payload,id:operationId.id});
     operationId = null;
     if (target === schoolId) {
-      get('purpose').value = get('group').value = '';
+      get('purpose').value = get('group').value = get('teacherName').value = '';
       notice('Status tempahan: ' + statuses[result.data.status] + '.');
       show('mine');
       await loadSchedule();
+      refreshCalendar();
     }
   } catch (error) { report(error); }
   finally { pending = false; render(); }
@@ -397,9 +529,9 @@ date.min = date.value = today();
 options(start,openingMinute,closingMinute - 30);
 updateEnd();
 start.addEventListener('change', () => updateEnd(Number(end.value)));
-get('refresh').addEventListener('click',() => loadSchedule().catch(report));
-room.addEventListener('change',() => loadSchedule().catch(report));
-date.addEventListener('change',() => loadSchedule().catch(report));
+get('refresh').addEventListener('click',() => { refreshCalendar(); loadSchedule().catch(report); });
+room.addEventListener('change',() => { refreshCalendar(); loadSchedule().catch(report); });
+date.addEventListener('change',() => { syncCalendarDate(); loadSchedule().catch(report); });
 get('booking').addEventListener('submit',submit);
 for (const button of document.querySelectorAll('[data-view]')) button.addEventListener('click', () => { notice(''); show(button.dataset.view); });
 async function openSchool() {
@@ -408,6 +540,8 @@ async function openSchool() {
   get('portal').hidden = true;
   show('schedule');
   notice('Memuatkan jadual.');
+  shownMonth = (date.value || today()).slice(0,7);
+  refreshCalendar();
   try {
     await loadSchedule();
     if (snapshot) {
@@ -422,6 +556,15 @@ function practiceApi(exampleDay) {
   const active = record => record.status === 'approved' || record.status === 'pending';
 
   return async data => {
+    if (data.action === 'month') {
+      const days = {};
+      for (const record of [sample,...bookings.values()]) {
+        if (record.room !== data.room || record.date < data.first || record.date >= data.until || !active(record)) continue;
+        const totals = days[record.date] ||= {approved:0,pending:0};
+        totals[record.status] += (record.end - record.start) / 30;
+      }
+      return {data:days};
+    }
     if (data.action === 'load') {
       const slots = {};
       for (const record of [sample, ...bookings.values()]) {
@@ -485,10 +628,11 @@ function enableDemoRoomAddition() {
     room.add(new Option(name,id));
     room.value = id;
     form.reset();
+    refreshCalendar();
     notice('');
     show('schedule');
     await loadSchedule();
-    status.textContent = name + ' sudah dipilih. Klik slot kosong dalam Jadual Bilik untuk mencuba tempahan.';
+    status.textContent = name + ' sudah dipilih. Klik slot tersedia dalam Jadual Bilik untuk mencuba tempahan.';
   });
 }
 
@@ -502,6 +646,8 @@ async function initializePractice() {
   user = {uid:'practice'};
   schoolId = 'practice';
   api = practiceApi(date.value);
+  shownMonth = date.value.slice(0,7);
+  refreshCalendar();
   enableDemoRoomAddition();
   let nextId = 0;
   makeId = () => String(++nextId);
@@ -892,6 +1038,7 @@ async function initialize() {
   });
   onAuthStateChanged(auth,async account => {
     user = account;
+    get('teacherName').value = '';
     displayedInvite = '';
     maskInvite();
     setWorkspace('guest');
