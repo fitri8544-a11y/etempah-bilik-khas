@@ -93,3 +93,19 @@ body[data-workspace="teacher"] #schoolAccess, body[data-workspace="school"] #sch
   .calendar-days .calendar-day { min-height:57px; padding:4px; font-size:.8rem; }
   .calendar-mark { font-size:.6rem; padding:1px; }
 }
+.request-status-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
+.request-status-pill { border-radius:999px; padding:4px 10px; font-size:.8rem; font-weight:750; }
+.request-status-pill.appointed { color:#0e5549; background:#dbf3ea; }
+.request-status-pill.approved { color:#213f65; background:#e7eef9; }
+.request-status-pill.pending { color:#694604; background:#fff1d2; }
+.request-status-pill.unverified { color:#45545f; background:#edf1f4; }
+#adminContent .appointment-note { margin-block:8px 12px; color:#365e58; }
+
+.role-login h2 { margin:0 0 6px; }
+.role-login-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:16px; }
+.role-login-grid button { display:grid; align-content:start; gap:7px; padding:16px; text-align:left; border-left:4px solid #135c70; }
+.role-login-grid button[data-login-role="system"] { border-left-color:#453574; }
+.role-login-grid button[data-login-role="school"] { border-left-color:#126152; }
+.role-login-grid button span { color:#455964; font-weight:400; }
+.role-login-grid button:hover { background:#eef6f7; }
+@media(max-width:700px) { .role-login-grid { grid-template-columns:minmax(0,1fr); } }

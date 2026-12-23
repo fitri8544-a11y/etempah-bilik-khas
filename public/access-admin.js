@@ -136,19 +136,53 @@ function showContact(row,uid,{fullName,phone,email}) {
   }
 }
 
+async function readAppointment(schoolId) {
+  try {
+    const school = (await getDoc(doc(db,'schools',schoolId))).data();
+    if (!school?.active) return {state:'inactive'};
+    if (!school.adminUid) return {state:'vacant'};
+    const member = (await getDoc(doc(db,'schools',schoolId,'members',school.adminUid))).data();
+    return {uid:school.adminUid,state:member?.active && member.role === 'admin' ? 'active' : 'inactive'};
+  } catch {
+    return {state:'unknown'};
+  }
+}
+
+function appointmentBadge(status,uid,appointment) {
+  if (appointment?.state === 'active' && appointment.uid === uid) {
+    return ['Admin Sekolah Aktif','appointed'];
+  }
+  if (status === 'pending') return ['Menunggu Kelulusan','pending'];
+  if (status === 'approved') {
+    if (appointment?.state === 'unknown') return ['Akses Diluluskan · Pelantikan Belum Disahkan','unverified'];
+    if (appointment?.state === 'inactive' && appointment.uid === uid) return ['Pelantikan Tidak Aktif','unverified'];
+    return ['Akses Diluluskan','approved'];
+  }
+  return ['Status Tidak Diketahui','unverified'];
+}
+
+let refreshVersion = 0;
 async function refresh() {
+  const version = ++refreshVersion;
   const account = auth.currentUser;
   const [requests, assignments, usage, invitations] = await Promise.all(
     ['schoolAccessRequests','schoolAssignments','schoolUsage','pilotTeacherEmails']
       .map(name => getDocs(collection(db,name)))
   );
-  if (account !== auth.currentUser) return;
+  if (account !== auth.currentUser || version !== refreshVersion) return;
 
   get('pendingCount').textContent = requests.docs.filter(entry => entry.data().status === 'pending').length;
   get('directCount').textContent = invitations.size;
   const requested = new Map(requests.docs.map(entry => [entry.id,entry.data()]));
   const linked = new Map(assignments.docs.map(entry => [entry.id,entry.data()]));
   const activity = new Map(usage.docs.map(entry => [entry.id,entry.data()]));
+  const schoolIdFor = request => {
+    const stored = linked.get(request.id)?.schoolId;
+    return stored || (request.data().schoolCode === 'KBA0030' ? 'sk-kuala-ketil' : '');
+  };
+  const schoolIds = new Set(requests.docs.map(schoolIdFor).filter(Boolean));
+  const appointments = new Map(await Promise.all([...schoolIds].map(async id => [id,await readAppointment(id)])));
+  if (account !== auth.currentUser || version !== refreshVersion) return;
   const requestList = get('requests');
   requestList.replaceChildren();
   if (requests.empty) add(requestList,'p','Belum ada permohonan.');
@@ -157,19 +191,27 @@ async function refresh() {
     const row = add(requestList,'div','');
     row.id = 'request-' + request.id;
     row.className = 'record';
-    add(row,'h3',data.schoolCode + ' · ' + data.schoolName);
+    const heading = add(row,'div','');
+    heading.className = 'request-status-row';
+    add(heading,'h3',data.schoolCode + ' · ' + data.schoolName);
+    const schoolId = schoolIdFor(request);
+    const appointment = appointments.get(schoolId);
+    const [labelText,statusClass] = appointmentBadge(data.status,request.id,appointment);
+    add(heading,'span',labelText).className = 'request-status-pill ' + statusClass;
     const assignment = linked.get(request.id);
     const email = activity.get(request.id)?.email || assignment?.email || data.email;
     showContact(row,request.id,{fullName:data.fullName || assignment?.fullName,
       phone:data.phone || assignment?.phone,email});
     resetAction(row,request.id,email);
-    if (data.status === 'approved') add(row,'p','Akses diluluskan');
+    if (statusClass === 'appointed') {
+      add(row,'p','Akaun ini ialah Admin Sekolah yang sedang bertugas.').className = 'appointment-note';
+      continue;
+    }
     if (!['pending','approved'].includes(data.status)) continue;
     const label = add(row,'label','ID dalaman sekolah yang akan diberi akses');
     const input = add(label,'input','');
     input.placeholder = 'ID dalam koleksi schools';
-    input.value = linked.get(request.id)?.schoolId ||
-      (data.schoolCode === 'KBA0030' ? 'sk-kuala-ketil' : '');
+    input.value = schoolId;
     if (data.status === 'pending') action(row,'Luluskan Akses Guru',async () => {
       await approve(request.id,input.value.trim());
       message('Akses sekolah diluluskan.');
@@ -253,11 +295,17 @@ get('inviteForm').addEventListener('submit',async event => {
   finally { button.disabled = false; }
 });
 get('adminLogin').addEventListener('click',() => signInWithPopup(auth,provider).catch(report));
-get('adminLogout').addEventListener('click',async () => {
+get('adminLogout').addEventListener('click',async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
   try {
     await adminPush?.forgetAccount(auth.currentUser);
     await signOut(auth);
-  } catch { message('Log keluar belum selesai. Semak sambungan dan cuba lagi.'); }
+    location.replace('index.html');
+  } catch {
+    message('Log keluar belum selesai. Semak sambungan dan cuba lagi.');
+    button.disabled = false;
+  }
 });
 onAuthStateChanged(auth,async account => {
   get('adminIdentity').textContent = account?.email || '';

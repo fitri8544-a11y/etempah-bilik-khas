@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/etempah-apple-180.png">
   <link rel="stylesheet" href="theme.css?v=pwa-v1">
   <script src="pwa.js" defer></script>
-<link rel="stylesheet" href="dashboard.css?v=kalendar-1">
+<link rel="stylesheet" href="dashboard.css?v=log-masuk-peranan">
 </head>
 <body class="portal">
 <header class="site-header">
@@ -44,7 +44,16 @@
 </aside>
 <section id="schoolAccess" class="access-panel">
 <div class="role-account"><p id="identity" class="muted" hidden></p>
-<div class="actions"><button id="login" class="primary" hidden disabled>Log masuk dengan Google</button><button id="openSchool" hidden>Muat Semula Jadual</button><button id="logout" hidden>Log Keluar</button></div></div>
+<div class="actions"><button id="openSchool" hidden>Muat Semula Jadual</button><button id="logout" hidden>Log Keluar</button></div></div>
+<div id="roleLogin" class="role-login" hidden>
+  <h2>Pilih peranan untuk log masuk</h2>
+  <p class="muted">Gunakan akaun Google yang berdaftar untuk peranan pilihan anda.</p>
+  <div class="role-login-grid">
+    <button type="button" data-login-role="system" disabled><strong>Admin Sistem</strong><span>Urus permohonan dan pelantikan sekolah.</span></button>
+    <button type="button" data-login-role="school" disabled><strong>Admin Sekolah</strong><span>Urus jemputan guru, bilik dan semakan tempahan.</span></button>
+    <button type="button" data-login-role="teacher" disabled><strong>Pengguna Biasa</strong><span>Mohon akses sekolah atau buat tempahan bilik.</span></button>
+  </div>
+</div>
 <form id="demoLogin" hidden>
   <label>E-mel ujian<input id="demoEmail" type="email" required placeholder="guru@example.test"></label>
   <label>Kata laluan ujian<input id="demoPassword" type="password" minlength="6" required></label>
@@ -199,7 +208,7 @@ const malaysiaNow = () => new Date(Date.now() + 8 * 3600000).toISOString().slice
 const today = () => malaysiaNow().slice(0,10);
 const room = get('room'), date = get('date'), start = get('start'), end = get('end');
 const notice = message => { get('notice').textContent = message; };
-function firestoreApi(db, account, firestore) {
+function firestoreApi(db, account, firestore, viewRole) {
   const {collection, doc, documentId, getDoc, getDocs, limit, orderBy, query, runTransaction,
     serverTimestamp, Timestamp, where} = firestore;
   const dayTimestamp = date => Timestamp.fromDate(new Date(date + 'T00:00:00+08:00'));
@@ -229,7 +238,7 @@ function firestoreApi(db, account, firestore) {
       const membership = await getDoc(doc(db,'schools',data.school,'members',uid));
       const member = membership.data();
       if (!member?.active) throw Error('Akses sekolah belum diaktifkan.');
-      const canReview = member.role === 'admin' || (member.role === 'coordinator' && member.rooms?.includes('hall'));
+      const canReview = viewRole !== 'teacher' && (member.role === 'admin' || (member.role === 'coordinator' && member.rooms?.includes('hall')));
       const mineQuery = query(bookings,where('uid','==',uid),orderBy('createdAt','desc'),limit(100));
       const reviewQuery = query(bookings,where('room','==','hall'),where('status','==','pending'),
         where('day','>=',dayTimestamp(today())),orderBy('day'),limit(100));
@@ -695,8 +704,36 @@ async function initialize() {
     });
   }
   makeId = () => doc(collection(db,'bookingIds')).id;
-  get('login').addEventListener('click',() => signInWithPopup(auth,new GoogleAuthProvider()).catch(report));
-  get('logout').addEventListener('click',() => signOut(auth).catch(report));
+  const roleButtons = [...document.querySelectorAll('[data-login-role]')];
+  const loginModeKey = 'etempah-login-mode';
+  let loginIntent;
+  function getViewRole(account) {
+    try {
+      const stored = sessionStorage.getItem(loginModeKey);
+      if (loginIntent) sessionStorage.setItem(loginModeKey,account.uid + ':' + loginIntent);
+      return loginIntent || (stored?.startsWith(account.uid + ':') ? stored.split(':')[1] : undefined);
+    } catch { return loginIntent; }
+  }
+  for (const button of roleButtons) button.addEventListener('click',async () => {
+    loginIntent = button.dataset.loginRole;
+    roleButtons.forEach(option => { option.disabled = true; });
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({prompt:'select_account'});
+    try { await signInWithPopup(auth,provider); }
+    catch (error) { loginIntent = undefined; report(error); }
+    finally { roleButtons.forEach(option => { option.disabled = false; }); }
+  });
+  get('logout').addEventListener('click',async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await signOut(auth);
+      location.replace('index.html');
+    } catch (error) {
+      report(error);
+      button.disabled = false;
+    }
+  });
   get('openSchool').addEventListener('click',openSchool);
 
   const pilotSchool = {id:'sk-kuala-ketil', code:'KBA0030', name:'SK Kuala Ketil'};
@@ -1038,6 +1075,10 @@ async function initialize() {
   });
   onAuthStateChanged(auth,async account => {
     user = account;
+    if (!account) {
+      loginIntent = undefined;
+      try { sessionStorage.removeItem(loginModeKey); } catch {}
+    }
     get('teacherName').value = '';
     displayedInvite = '';
     maskInvite();
@@ -1059,9 +1100,9 @@ async function initialize() {
     get('schoolRoomsPanel').hidden = true;
     setRoomOptions({});
     get('portal').hidden = true;
-    get('login').hidden = local || Boolean(account);
+    get('roleLogin').hidden = local || Boolean(account);
     get('demoLogin').hidden = !local || Boolean(account);
-    get('login').disabled = false;
+    roleButtons.forEach(button => { button.disabled = false; });
     get('logout').hidden = !account;
     get('openSchool').hidden = true;
     get('schoolDetails').hidden = true;
@@ -1083,11 +1124,23 @@ async function initialize() {
     notice('');
     if (account) {
       try {
-        api = firestoreApi(db,account,firestore);
+        const viewRole = getViewRole(account);
+        loginIntent = undefined;
+        notice('Menyemak peranan akaun.');
+        if (!viewRole || viewRole === 'system') {
+          const systemRole = await getDoc(doc(db,'accessAdmins',account.uid));
+          if (account !== user) return;
+          if (systemRole.exists()) {
+            location.replace('admin.html');
+            return;
+          }
+          if (viewRole === 'system') {
+            notice('Akaun ini tiada akses Admin Sistem. Log keluar dan pilih peranan yang sepadan.');
+            return;
+          }
+        }
+        api = firestoreApi(db,account,firestore,viewRole);
         notice('Menyemak akses sekolah.');
-        getDoc(doc(db,'accessAdmins',account.uid)).then(role => {
-          if (account === user) get('systemAdminLink').hidden = !role.exists();
-        }).catch(() => {});
         const assignment = await getDoc(doc(db,'schoolAssignments',account.uid));
         if (account !== user) return;
         const assigned = assignment.data();
@@ -1099,7 +1152,7 @@ async function initialize() {
         const membership = await getDoc(memberRef);
         if (account !== user) return;
         let active = membership.data()?.active;
-        if (!membership.exists() && candidate.id === pilotSchool.id && account.emailVerified &&
+        if (viewRole !== 'school' && !membership.exists() && candidate.id === pilotSchool.id && account.emailVerified &&
             account.email && account.providerData.some(provider => provider.providerId === 'google.com')) {
           const invitation = await getDoc(doc(db,'pilotTeacherEmails',account.email));
           if (account !== user) return;
@@ -1117,13 +1170,20 @@ async function initialize() {
           schoolId = candidate.id;
           watchSchoolRooms(account,candidate.id);
           const schoolRole = membership.data()?.role;
-          const schoolAdmin = schoolRole === 'admin' && await showSchoolInvitation(
+          const schoolAdmin = viewRole !== 'teacher' && schoolRole === 'admin' && await showSchoolInvitation(
             doc(db,'schools',candidate.id,'private','invitation')).catch(error => {
               if (error.code !== 'permission-denied') console.warn(error);
               return false;
             });
           if (account !== user) return;
-          if (!schoolAdmin) setWorkspace(schoolRole === 'coordinator' || schoolRole === 'admin' ? 'coordinator' : 'teacher');
+          if (viewRole === 'school' && !schoolAdmin) {
+            stopRoomUpdates?.();
+            stopRoomUpdates = undefined;
+            schoolId = null;
+            notice('Akaun ini belum dilantik sebagai Admin Sekolah. Log keluar dan pilih Pengguna Biasa jika anda seorang guru.');
+            return;
+          }
+          if (!schoolAdmin) setWorkspace(viewRole !== 'teacher' && ['coordinator','admin'].includes(schoolRole) ? 'coordinator' : 'teacher');
           const fullName = (assigned?.fullName || account.displayName || '').trim().slice(0,120);
           if ((!schoolRole || schoolRole === 'teacher') && !membership.data()?.fullName && fullName.length >= 2) {
             updateDoc(memberRef,{fullName}).catch(error => console.warn('Nama guru belum diselaraskan.',error.code));
@@ -1143,6 +1203,10 @@ async function initialize() {
           return;
         }
 
+        if (viewRole === 'school') {
+          notice('Akaun ini belum dilantik sebagai Admin Sekolah. Log keluar dan pilih Pengguna Biasa jika anda seorang guru.');
+          return;
+        }
         const existing = await getDoc(doc(db,'schoolAccessRequests',account.uid));
         if (account !== user) return;
         notice('');
